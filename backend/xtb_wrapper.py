@@ -1,5 +1,6 @@
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -15,14 +16,29 @@ class XTBWrapper:
     def build_command(self, xyz_file, charge=0, uhf=0, gfn=2):
         xyz_path = Path(xyz_file).resolve()
 
+        # GFN-FF (selected as 3 by the API) has its own flag; --gfn only takes
+        # the GFN-xTB parametrisations.
+        method = ["--gfnff"] if int(gfn) == 3 else ["--gfn", str(gfn)]
+
         return [
             "xtb",
             str(xyz_path),
             "--opt",
-            "--gfn", str(gfn),
+            *method,
             "--chrg", str(charge),
             "--uhf", str(uhf),
         ]
+
+    @staticmethod
+    def build_environment():
+        """Point xTB at its bundled parameter files (needed by GFN0-xTB)."""
+        env = os.environ.copy()
+        executable = shutil.which("xtb")
+        if executable and not env.get("XTBPATH"):
+            parameters = Path(executable).resolve().parent.parent / "share" / "xtb"
+            if parameters.is_dir():
+                env["XTBPATH"] = str(parameters)
+        return env
 
     def optimize(self, xyz_file, charge=0, uhf=0, gfn=2):
         xyz_path = Path(xyz_file).resolve()
@@ -48,6 +64,7 @@ class XTBWrapper:
                 subprocess.run(
                     command,
                     cwd=self.work_dir,
+                    env=self.build_environment(),
                     stdout=output_file,
                     stderr=subprocess.STDOUT,
                     check=True,

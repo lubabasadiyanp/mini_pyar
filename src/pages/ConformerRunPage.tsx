@@ -1,0 +1,37 @@
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { CodeBlock } from '@astryxdesign/core/CodeBlock'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Heading, Text } from '@astryxdesign/core/Text'
+import PageFrame from '../components/PageFrame'
+import RunProgress from '../components/RunProgress'
+
+interface Props {
+  filename?: string
+  startedAt: number | null
+  error: string
+  onRun: () => void
+}
+
+export default function ConformerRunPage({ filename, startedAt, error, onRun }: Props) {
+  const isRunning = startedAt !== null
+  const [summary, ...log] = error.split('\n')
+  return (
+    <PageFrame>
+      <VStack gap={1}>
+        <Heading level={1}>Conformer analysis</Heading>
+        <Text color="secondary">{filename ?? 'Upload an XYZ file from the sidebar'}</Text>
+      </VStack>
+      <HStack>
+        <Button label={isRunning ? 'Running conformer analysis…' : 'Run conformer analysis'} variant="primary" isDisabled={isRunning || !filename} onClick={onRun} />
+      </HStack>
+      {startedAt !== null && <RunProgress title="PyAR and xTB running" detail="PyAR does not report a percentage. You can switch pages while it runs" startedAt={startedAt} />}
+      {error && (
+        <VStack gap={2}>
+          <Banner status="error" title="Conformer analysis failed" description={summary} />
+          {log.length > 0 && <CodeBlock title="PyAR output" code={log.join('\n')} width="100%" maxHeight="calc(var(--spacing-12) * 6)" isWrapped />}
+        </VStack>
+      )}
+    </PageFrame>
+  )
+}

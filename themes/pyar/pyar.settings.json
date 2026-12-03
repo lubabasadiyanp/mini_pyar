@@ -1,0 +1,58 @@
+{
+  "name": "pyar",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "--duration-fast-min",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-fast",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-fast-max",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-medium-min",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-medium",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-medium-max",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-slow-min",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-slow",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-slow-max",
+      "value": "0ms",
+      "source": "token"
+    },
+    {
+      "thing": "--duration-exit",
+      "value": "0ms",
+      "source": "token"
+    }
+  ],
+  "lifted": []
+}
