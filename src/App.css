@@ -109,3 +109,58 @@
 .analysis-tools label{display:flex;gap:8px;align-items:center}
 .analysis-tools select,.analysis-tools button{font:inherit;padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
 .analysis-tools button:disabled{opacity:.5;cursor:default}
+
+/* Landing page refinements. Same content, order, colours and layout; every rule is scoped to the page. */
+.landing-page{color:var(--ink);font-family:'Manrope',sans-serif}
+.landing-page h1,.landing-page h2,.landing-page h3{font-family:'Manrope',sans-serif;color:inherit}
+.landing-page p{margin-block:1em}
+.landing-page .eyebrow{margin:0 0 24px}
+.landing-page .hero-intro{margin:30px 0 31px}
+/* 12px minimum */
+.landing-page .button,.landing-page .text-link,.landing-page .section-marker,.landing-page .feature-number,.landing-page .panel-brand small,.landing-page .nav-section-label,.landing-page .side-item,.landing-page .project-file small,.landing-page .project-file b,.landing-page .nav-footer,.landing-page .avatar,.landing-page .nav-footer small,.landing-page .panel-kicker,.landing-page .table-head,.landing-page .results-title span,.landing-page .y-labels,.landing-page .chart-point span,.landing-page .x-labels,.landing-page .table-row,.landing-page .table-row small,.landing-page .viewer-top,.landing-page .axis,.landing-page .viewer-caption,.landing-page .viewer-readout span,.landing-page .viewer-readout small,.landing-page .future-list small,.landing-page .footer-mark small{font-size:12px}
+/* readable greys and teal on light surfaces */
+.landing-page .nav-links,.landing-page .hero-meta,.landing-page .hero-intro,.landing-page .feature p,.landing-page .manifesto-copy p,.landing-page .status,.landing-page .panel-kicker,.landing-page .table-head,.landing-page .results-title span,.landing-page .y-labels,.landing-page .x-labels,.landing-page .table-row small,.landing-page .side-item,.landing-page .side-item span,.landing-page .nav-section-label,.landing-page .panel-brand small,.landing-page .project-file small,.landing-page .project-file b,.landing-page .nav-footer small,.landing-page .nav-footer b,.landing-page .future-list small,.landing-page .future-heading p,.landing-page .footer p,.landing-page .footer span,.landing-page .footer-mark small{color:#4c595c}
+.landing-page .eyebrow,.landing-page .section-marker,.landing-page .rule-note,.landing-page .feature-number,.landing-page .hero-meta b,.landing-page .wordmark span,.landing-page .footer-mark span,.landing-page .panel-brand span,.landing-page .table-row .stable,.landing-page .future-list span,.landing-page .nav-cta span,.landing-page .text-link span,.landing-page .feature-arrow{color:#166467}
+.landing-page .hero h1 em,.landing-page .manifesto h2 em,.landing-page .workbench-heading h2 em,.landing-page .future-heading h2 em{color:#456769}
+/* dark surfaces keep light text */
+.landing-page .workflow-band,.landing-page .workflow-intro h2{color:#eef4f0}
+.landing-page .workflow-intro h2 em,.landing-page .workflow-intro p:last-child,.landing-page .workflow-node small{color:#a9bcb9}
+.landing-page .workflow-band .eyebrow,.landing-page .workflow-node span,.landing-page .wordmark-dot.on-dark{color:#8df4dc}
+.landing-page .viewer-panel .viewer-top,.landing-page .viewer-panel .viewer-caption,.landing-page .viewer-panel .viewer-readout span,.landing-page .viewer-panel .viewer-readout small,.landing-page .viewer-panel .viewer-top button{color:#b4c6c3}
+.landing-page .button-dark span,.landing-page .viewer-panel .axis-x,.landing-page .viewer-panel .viewer-top b{color:#8df4dc}
+/* the way into the app */
+.landing-page .nav-cta{background:var(--ink);color:#f3f6f2;border:0;padding:12px 18px;cursor:pointer}
+.landing-page .nav-cta span{color:#8df4dc}
+/* workflow steps share one top line, arrows sit between them */
+.landing-page .workflow-map,.landing-page .workflow-group{align-items:flex-start}
+.landing-page .workflow-group{flex:1}
+.landing-page .workflow-group:last-child{flex:0 0 112px}
+.landing-page .workflow-node{flex:0 0 112px}
+.landing-page .flow-line{flex:1;width:auto;margin:30px 16px 0 0}
+/* even section rhythm */
+.landing-page .manifesto,.landing-page .workflow,.landing-page .workbench-section,.landing-page .future-section{padding-block:96px}
+.landing-page .workflow-band{margin-top:96px}
+/* chart line follows the points */
+.landing-page svg.chart-line{width:100%;height:100%;overflow:visible}
+.landing-page svg.chart-line:after{content:none}
+.landing-page svg.chart-line polyline{fill:none;stroke:#418c8d;stroke-width:1;vector-effect:non-scaling-stroke}
+/* sample controls are not clickable */
+.landing-page button:disabled{cursor:default;opacity:1}
+/* focus, and the only motion: 120ms colour, background and border */
+.landing-page :focus-visible{outline:2px solid #1e8588;outline-offset:3px}
+.landing-page .workflow-band :focus-visible,.landing-page .viewer-panel :focus-visible{outline-color:#8df4dc}
+.landing-page a,.landing-page button{transition:color 120ms,background-color 120ms,border-color 120ms}
+.landing-page .button:hover{transform:none;background:#2c3d45}
+.landing-page .viewer-stage .molecule{transition:none}
+@media(prefers-reduced-motion:reduce){.landing-page a,.landing-page button{transition-duration:0ms}}
+.landing-page .future-list b,.landing-page .wordmark .wordmark-dot{color:#166467}
+.landing-page .footer>div span,.landing-page .footer>div p+span{color:#4c595c}
+.landing-page .footer .footer-mark span{color:#166467}
+.landing-page .avatar{color:#10282b}
+.landing-page .chart-point span{color:#166467}
+/* plot area runs from the 4.0 label to the 0.0 label; columns sit on the rank labels */
+.landing-page .chart-field{margin:8px 0 14px 16px;border-bottom:1px solid #dae1dc}
+.landing-page .x-labels{margin:0 -10px 0 6px}
+.landing-page .x-labels span{width:20px;text-align:center}
+/* body text inherits Manrope again; zero specificity so the mono labels keep DM Mono */
+:where(.landing-page) :where(p,span,small,strong,b,a,button,li){font-family:inherit}

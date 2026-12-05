@@ -33,3 +33,6 @@
 ## Boundaries
 - Never touch backend files or API contracts.
 - Never push, never create or contact a remote, never open a pull request; local commits on branch redesign only.
+
+## Exception: landing page
+The landing page content is final. It keeps its own markup (raw elements), `src/App.css` colours and the Manrope and DM Mono fonts. Change its presentation only, never its wording, order or sections. All other rules still apply to every other page.
