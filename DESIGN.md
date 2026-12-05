@@ -95,6 +95,7 @@ Pages 3 to 6 share a sidebar: file, replace and remove, workflows, run status an
 | Selection | Table, chart, details, viewer and download stay in step |
 | 3D viewer | Ball and stick, space filling and stick; zoom, reset and mouse rotation |
 | Errors | Shown where the action happened; a banner when the backend is offline |
+| Refresh | The page, structure, settings and results survive a browser refresh until the tab is closed; an interrupted run says so |
 | Narrow screens | Sidebar moves into a menu; tables show fewer columns |
 | Motion | 120ms colour, background and border transitions on interactive parts only; 0ms under reduced motion |
 

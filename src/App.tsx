@@ -16,46 +16,82 @@ import UploadPage from './pages/UploadPage'
 import { parseXyz } from './utils/parseXyz'
 import { useBackendHealth } from './data/useBackendHealth'
 import { useIsNarrow } from './data/useIsNarrow'
+import { loadSession, saveSession } from './data/session'
+import type { Session } from './data/session'
 import { useXtbOptimization } from './data/useXtbOptimization'
 import type { AggregationJob, Conformer, MoleculeInput } from './types/molecular'
 import { API_BASE_URL, getAggregationJob, runAggregation } from './api'
 
 type Screen = 'landing' | 'upload' | Section
-type Loaded = { file: File; molecule: MoleculeInput }
+type Loaded = { file: File; text: string; molecule: MoleculeInput }
+
+function toLoaded(file: File, text: string): Loaded {
+  const atoms = parseXyz(text)
+  return { file, text, molecule: { filename: file.name, atomCount: atoms.length, atoms, geometrySource: 'uploaded-xyz' } }
+}
+
+// A damaged saved session is ignored and the app starts fresh.
+function restore(): { session: Session; input: Loaded | null } | null {
+  const session = loadSession()
+  if (!session) return null
+  try {
+    return { session, input: session.input ? toLoaded(new File([session.input.text], session.input.name), session.input.text) : null }
+  } catch {
+    return null
+  }
+}
+
+const lostRun = (name: string) => `The page was reloaded while ${name} was running, so its result was lost. Run it again.`
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('landing')
-  const [input, setInput] = useState<Loaded | null>(null)
+  const [restored] = useState(restore)
+  const saved = restored?.session
+  const [screen, setScreen] = useState<Screen>(saved?.screen ?? 'landing')
+  const [input, setInput] = useState<Loaded | null>(restored?.input ?? null)
   // A file change waiting for confirmation: a new file, or removal.
   const [pending, setPending] = useState<Loaded | 'remove' | null>(null)
   const [fileError, setFileError] = useState('')
-  const [conformers, setConformers] = useState<Conformer[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [tab, setTab] = useState<'3d' | 'analytics'>('3d')
-  const [conformerError, setConformerError] = useState('')
+  const [conformers, setConformers] = useState<Conformer[]>(saved?.conformers ?? [])
+  const [selectedId, setSelectedId] = useState(saved?.selectedId ?? '')
+  const [tab, setTab] = useState<'3d' | 'analytics'>(saved?.tab ?? '3d')
+  const [conformerError, setConformerError] = useState(saved?.conformerRunning ? lostRun('the conformer analysis') : saved?.conformerError ?? '')
   const [conformerStartedAt, setConformerStartedAt] = useState<number | null>(null)
-  const [aggregateSize, setAggregateSize] = useState(2)
-  const [orientations, setOrientations] = useState(4)
-  const [aggregationJob, setAggregationJob] = useState<AggregationJob | null>(null)
-  const [aggregationSelectedId, setAggregationSelectedId] = useState('')
-  const [aggregationError, setAggregationError] = useState('')
+  const [aggregateSize, setAggregateSize] = useState(saved?.aggregateSize ?? 2)
+  const [orientations, setOrientations] = useState(saved?.orientations ?? 4)
+  const [aggregationJob, setAggregationJob] = useState<AggregationJob | null>(saved?.aggregationJob ?? null)
+  const [aggregationSelectedId, setAggregationSelectedId] = useState(saved?.aggregationSelectedId ?? '')
+  const [aggregationError, setAggregationError] = useState(saved?.aggregationStarting ? lostRun('aggregation startup') : saved?.aggregationError ?? '')
   const [aggregationStartedAt, setAggregationStartedAt] = useState<number | null>(null)
-  const [jobStartedAt, setJobStartedAt] = useState(0)
-  const [showSetup, setShowSetup] = useState(false)
+  const [jobStartedAt, setJobStartedAt] = useState(saved?.jobStartedAt ?? 0)
+  const [showSetup, setShowSetup] = useState(saved?.showSetup ?? false)
   // Bumped whenever the input changes, so late responses for the old file are ignored.
   const inputVersion = useRef(0)
   const health = useBackendHealth()
   const isNarrow = useIsNarrow()
-  const xtb = useXtbOptimization(input?.file ?? null)
+  const xtb = useXtbOptimization(input?.file ?? null, saved?.xtb)
+  const [isSaveIncomplete, setSaveIncomplete] = useState(false)
 
   const molecule = input?.molecule ?? null
   const isAggregationActive = aggregationJob?.status === 'queued' || aggregationJob?.status === 'running'
   const jobId = aggregationJob?.job_id
   const jobStatus = aggregationJob?.status
+
+  const xtbSnapshot = JSON.stringify(xtb.snapshot)
+  useEffect(() => {
+    const ok = saveSession({
+      screen, input: input ? { name: input.file.name, text: input.text } : null,
+      conformers, selectedId, tab, conformerError, conformerRunning: conformerStartedAt !== null,
+      aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError,
+      aggregationStarting: aggregationStartedAt !== null, jobStartedAt, showSetup,
+      xtb: JSON.parse(xtbSnapshot) as Session['xtb'],
+    })
+    // Reports the outcome of writing to browser storage.
+    setSaveIncomplete(!ok)
+  }, [screen, input, conformers, selectedId, tab, conformerError, conformerStartedAt, aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError, aggregationStartedAt, jobStartedAt, showSetup, xtbSnapshot])
 
   // Polls on every page so the sidebar status stays current.
   useEffect(() => {
@@ -111,8 +147,7 @@ export default function App() {
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.xyz')) { setFileError('Please choose a molecular file in XYZ format.'); return }
     try {
-      const atoms = parseXyz(await file.text())
-      const next: Loaded = { file, molecule: { filename: file.name, atomCount: atoms.length, atoms, geometrySource: 'uploaded-xyz' } }
+      const next = toLoaded(file, await file.text())
       setFileError('')
       if (hasWork) setPending(next)
       else applyInput(next)
@@ -262,6 +297,7 @@ export default function App() {
         />
       }
     >
+      {isSaveIncomplete && <Banner status="warning" container="section" title="Results are too large to keep through a refresh" description="Download anything you want to keep" />}
       {fileError && <Banner status="error" container="section" title="File not loaded" description={fileError} />}
       {health === 'offline' && <Banner status="error" container="section" title="Backend offline" description={`No response from ${API_BASE_URL}. Calculations cannot run until it is reachable`} />}
       {page()}

@@ -1,8 +1,19 @@
 // State lives above the page so a run and its result survive navigation.
 import { useRef, useState } from 'react'
 import { API_BASE_URL } from '../api'
+import { useFileText } from './useFileText'
 
 export type XtbResult = { filename: string; energy: number; xyz: string }
+
+export type XtbSnapshot = {
+  other: { name: string; text: string } | null
+  charge: string
+  uhf: string
+  gfn: string
+  running: boolean
+  error: string
+  result: XtbResult | null
+}
 
 function safeBackendMessage(payload: unknown): string | undefined {
   if (!payload || typeof payload !== 'object' || !('detail' in payload)) return
@@ -21,14 +32,15 @@ function isValidXyz(content: string): boolean {
   })
 }
 
-export function useXtbOptimization(uploadedFile: File | null) {
-  const [otherFile, setOtherFile] = useState<File | null>(null)
-  const [charge, setCharge] = useState('0')
-  const [uhf, setUhf] = useState('0')
-  const [gfn, setGfn] = useState('2')
+export function useXtbOptimization(uploadedFile: File | null, saved?: XtbSnapshot) {
+  const [otherFile, setOtherFile] = useState<File | null>(() => (saved?.other ? new File([saved.other.text], saved.other.name) : null))
+  const [charge, setCharge] = useState(saved?.charge ?? '0')
+  const [uhf, setUhf] = useState(saved?.uhf ?? '0')
+  const [gfn, setGfn] = useState(saved?.gfn ?? '2')
   const [startedAt, setStartedAt] = useState<number | null>(null)
-  const [error, setError] = useState('')
-  const [result, setResult] = useState<XtbResult | null>(null)
+  const [error, setError] = useState(saved?.running ? 'The page was reloaded while the optimization was running, so its result was lost. Run it again.' : saved?.error ?? '')
+  const [result, setResult] = useState<XtbResult | null>(saved?.result ?? null)
+  const otherText = useFileText(otherFile)
   const run = useRef(0)
   const file = otherFile ?? uploadedFile
 
@@ -84,7 +96,12 @@ export function useXtbOptimization(uploadedFile: File | null) {
     }
   }
 
-  return { file, isUploadedFile: otherFile === null && file !== null, chooseFile, charge, setCharge, uhf, setUhf, gfn, setGfn, startedAt, error, result, optimize, reset }
+  const snapshot: XtbSnapshot = {
+    other: otherFile && otherText !== null ? { name: otherFile.name, text: otherText } : null,
+    charge, uhf, gfn, running: startedAt !== null, error, result,
+  }
+
+  return { snapshot, file, isUploadedFile: otherFile === null && file !== null, chooseFile, charge, setCharge, uhf, setUhf, gfn, setGfn, startedAt, error, result, optimize, reset }
 }
 
 export type XtbState = ReturnType<typeof useXtbOptimization>
