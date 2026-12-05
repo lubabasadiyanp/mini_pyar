@@ -199,9 +199,9 @@ export default function App() {
 
   if (screen === 'upload') return <>
     <UploadPage
-      filename={molecule?.filename}
-      atomCount={molecule?.atomCount}
-      fileSize={input?.file.size}
+      file={input?.file ?? null}
+      molecule={molecule}
+      onHome={() => setScreen('landing')}
       error={fileError}
       onFileSelect={(file) => { void loadFile(file) }}
       onContinue={() => setScreen('overview')}

@@ -1,0 +1,15 @@
+// Built-in example so the workflows can be tried without a file. Coordinates in ångström.
+const ETHANOL = `9
+Ethanol, sample structure
+C   1.1879  -0.3829   0.0000
+C   0.0000   0.5526   0.0000
+O  -1.1867  -0.2472   0.0000
+H  -1.9237   0.3850   0.0000
+H   2.0985   0.2306   0.0000
+H   1.1184  -1.0093   0.8869
+H   1.1184  -1.0093  -0.8869
+H  -0.0227   1.1812   0.8852
+H  -0.0227   1.1812  -0.8852
+`
+
+export const sampleFile = () => new File([ETHANOL], 'ethanol.xyz', { type: 'chemical/x-xyz' })
