@@ -5,7 +5,7 @@ Read with `.agents/rules/design.md`. The app renders the `pyar` theme in light m
 ## Theme sources
 | Value | File |
 |---|---|
-| Theme settings (duration tokens only) | `themes/pyar/pyar.settings.ts`, which extends `@astryxdesign/theme-neutral` 0.7.17 |
+| Theme settings (duration tokens and the accent) | `themes/pyar/pyar.settings.ts`, which extends `@astryxdesign/theme-neutral` 0.7.17 |
 | Colours, font families, radii, type weights | `src/themes/pyar/pyar.css` (generated) |
 | Spacing scale, base font sizes, font weights | `node_modules/@astryxdesign/core/dist/astryx.css` (the theme does not override spacing) |
 | Figtree font files | `@astryxdesign/theme-neutral/fonts.css` |
@@ -23,8 +23,8 @@ These values are a record. Use the tokens in code, never the hex or length value
 | `--color-text-primary` | `#000000` | `#ffffff` |
 | `--color-text-secondary` | `#474747` | `#9e9e9e` |
 | `--color-text-disabled` | `#919191` | `#525252` |
-| `--color-accent` | `#1b1b1b` | `#f1f1f1` |
-| `--color-on-accent` | `#ffffff` | `#111111` |
+| `--color-accent` | `#1d4e89` | `#75aef7` |
+| `--color-on-accent` | `#ffffff` | `#000000` |
 | `--color-border` | `#00000014` | `#ffffff1A` |
 | `--color-border-emphasized` | `#d4d4d4` | `#525252` |
 | `--color-success` | `#198100` | `#64af4c` |
@@ -95,3 +95,19 @@ Pages 3 to 6 share a sidebar: file, replace and remove, workflows, run status an
 | Errors | Shown where the action happened; a banner when the backend is offline |
 | Narrow screens | Sidebar moves into a menu; tables show fewer columns |
 | Motion | 120ms colour, background and border transitions on interactive parts only; 0ms under reduced motion |
+
+## Landing tokens
+Direction B, "Instrument": compact headings, a wider structure panel and tight sections.
+
+| Role | Value |
+|---|---|
+| Background | `#ffffff` |
+| Text | `#14181c` |
+| Secondary text | `#4a5560` |
+| Border | `#d9dee3` |
+| Accent | `#1d4e89` |
+| Accent on the dark band | `#9cc1ee` |
+| Fonts | Manrope, DM Mono |
+| Spacing | 4px grid |
+
+Element colours in the structure drawing follow chemistry convention and are not theme tokens.

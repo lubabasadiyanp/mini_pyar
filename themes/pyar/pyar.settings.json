@@ -52,7 +52,13 @@
       "thing": "--duration-exit",
       "value": "0ms",
       "source": "token"
+    },
+    {
+      "thing": "accent",
+      "value": "#1d4e89",
+      "source": "dial"
     }
   ],
-  "lifted": []
+  "lifted": [],
+  "palette": "ea3b3bd146483a0340c6c3f0c9e64f8dded7085ad2393994bc3cb157bfa11f7c"
 }

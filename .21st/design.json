@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "project": {
+    "name": "pyar-molecular",
+    "productType": null,
+    "stack": [
+      "react",
+      "vite"
+    ]
+  },
+  "sources": {
+    "tokens": [
+      "src/index.css",
+      "src/app.css"
+    ],
+    "components": [],
+    "assets": [],
+    "instructions": [
+      "DESIGN.md",
+      "AGENTS.md"
+    ]
+  },
+  "design": {
+    "colorMode": "light",
+    "colors": {
+      "accent": {
+        "value": "#1d4e89",
+        "source": "themes/pyar and src/App.css"
+      },
+      "landing-text": {
+        "value": "#14181c",
+        "source": "src/App.css"
+      },
+      "landing-text-secondary": {
+        "value": "#4a5560",
+        "source": "src/App.css"
+      },
+      "landing-background": {
+        "value": "#ffffff",
+        "source": "src/App.css"
+      },
+      "landing-border": {
+        "value": "#d9dee3",
+        "source": "src/App.css"
+      },
+      "landing-accent-on-dark": {
+        "value": "#9cc1ee",
+        "source": "src/App.css"
+      }
+    },
+    "typography": {
+      "landing": "Manrope, DM Mono",
+      "workspace": "Figtree, system monospace"
+    },
+    "spacing": {
+      "landing": "4px grid",
+      "workspace": "Astryx --spacing-* tokens"
+    },
+    "radius": {},
+    "shadows": {},
+    "motion": {
+      "rule": "120ms on color, background-color and border-color only; 0ms under reduced motion"
+    },
+    "density": "unknown"
+  },
+  "components": {
+    "installed": [],
+    "preferredPrimitives": [],
+    "patterns": []
+  },
+  "constraints": {
+    "must": [
+      "Astryx and AGENTS.md first",
+      "Landing page content is final"
+    ],
+    "avoid": [
+      "gradient backgrounds",
+      "scroll animation",
+      "spinners",
+      "publishing the theme"
+    ]
+  },
+  "decisions": [
+    "2026-12-05: Direction B, Instrument, chosen for the landing page",
+    "2026-12-05: Blue accent #1d4e89 shared by landing and workspace",
+    "2026-12-05: Tokens locked locally only"
+  ],
+  "evidence": [
+    {
+      "fact": "design.colorMode:light",
+      "source": "src/index.css, src/app.css"
+    },
+    {
+      "fact": "design.tokens",
+      "source": "src/app.css"
+    },
+    {
+      "fact": "design.tokens",
+      "source": "src/index.css"
+    },
+    {
+      "fact": "project.instructions",
+      "source": "AGENTS.md"
+    },
+    {
+      "fact": "project.instructions",
+      "source": "DESIGN.md"
+    },
+    {
+      "fact": "project.stack:react",
+      "source": "package.json"
+    },
+    {
+      "fact": "project.stack:vite",
+      "source": "package.json"
+    }
+  ],
+  "generatedAt": "2026-12-05T12:15:25.653Z"
+}

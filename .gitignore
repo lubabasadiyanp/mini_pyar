@@ -37,3 +37,7 @@ __pycache__/
 
 # Generated theme preview
 themes/pyar/preview.html
+# Generated theme pictures
+themes/pyar/*.png
+themes/pyar/sheet*.html
+themes/pyar/pyar.pictures.json
