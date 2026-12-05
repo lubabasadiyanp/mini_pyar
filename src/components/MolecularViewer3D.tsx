@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import * as $3Dmol from '3dmol'
 import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { MinusIcon, PlusIcon } from './icons'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 
 type ViewStyle = 'ballAndStick' | 'stick' | 'sphere'
@@ -50,9 +52,9 @@ export function MoleculeViewer3D({ xyzData, style = 'ballAndStick' }: { xyzData:
           <SegmentedControlItem value="stick" label="Stick" />
         </SegmentedControl>
         <HStack gap={2}>
-          <Button label="Zoom in" onClick={() => zoom(1.2)} />
-          <Button label="Zoom out" onClick={() => zoom(0.83)} />
-          <Button label="Reset view" onClick={() => { viewerRef.current?.zoomTo() }} />
+          <Button label="Zoom in" tooltip="Zoom in" isIconOnly icon={<Icon icon={PlusIcon} />} onClick={() => zoom(1.2)} />
+          <Button label="Zoom out" tooltip="Zoom out" isIconOnly icon={<Icon icon={MinusIcon} />} onClick={() => zoom(0.83)} />
+          <Button label="Reset" onClick={() => { viewerRef.current?.zoomTo() }} />
         </HStack>
       </HStack>
       <VStack

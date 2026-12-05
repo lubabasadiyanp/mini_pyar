@@ -15,6 +15,7 @@ import OverviewPage from './pages/OverviewPage'
 import UploadPage from './pages/UploadPage'
 import { parseXyz } from './utils/parseXyz'
 import { useBackendHealth } from './data/useBackendHealth'
+import { useIsNarrow } from './data/useIsNarrow'
 import { useXtbOptimization } from './data/useXtbOptimization'
 import type { AggregationJob, Conformer, MoleculeInput } from './types/molecular'
 import { API_BASE_URL, getAggregationJob, runAggregation } from './api'
@@ -48,6 +49,7 @@ export default function App() {
   // Bumped whenever the input changes, so late responses for the old file are ignored.
   const inputVersion = useRef(0)
   const health = useBackendHealth()
+  const isNarrow = useIsNarrow()
   const xtb = useXtbOptimization(input?.file ?? null)
 
   const molecule = input?.molecule ?? null
@@ -198,6 +200,7 @@ export default function App() {
   if (screen === 'landing') return <LandingPage onLaunch={() => setScreen(input ? 'overview' : 'upload')} />
 
   if (screen === 'upload') return <>
+    <AppShell height="auto" variant="wash">
     <UploadPage
       file={input?.file ?? null}
       molecule={molecule}
@@ -207,6 +210,7 @@ export default function App() {
       onContinue={() => setScreen('overview')}
       onRemove={removeFile}
     />
+    </AppShell>
     {confirmDialog}
   </>
 
@@ -224,21 +228,21 @@ export default function App() {
     if (screen === 'conformers') {
       return molecule && conformers.length > 0
         ? <ConformerResultsPage molecule={molecule} conformers={conformers} selectedId={selectedId} onSelect={setSelectedId} tab={tab} onTabChange={setTab} />
-        : <ConformerRunPage filename={molecule?.filename} startedAt={conformerStartedAt} error={conformerError} onRun={() => { void runConformerAnalysis() }} />
+        : <ConformerRunPage file={input?.file ?? null} filename={molecule?.filename} startedAt={conformerStartedAt} error={conformerError} onRun={() => { void runConformerAnalysis() }} />
     }
     if (screen === 'aggregation') {
       if (!molecule) return <PageFrame><EmptyState title="No file for aggregation" description="Upload an XYZ file from the sidebar" headingLevel={1} /></PageFrame>
       return aggregationJob && !showSetup
         ? <AggregationResults job={aggregationJob} inputFilename={molecule.filename} startedAt={jobStartedAt} selectedId={aggregationSelectedId} onSelect={setAggregationSelectedId} onNewJob={() => { setAggregationError(''); setShowSetup(true) }} />
         : <AggregationSetup
-          filename={molecule.filename} aggregateSize={aggregateSize} orientations={orientations}
+          file={input?.file ?? null} filename={molecule.filename} aggregateSize={aggregateSize} orientations={orientations}
           onAggregateSize={setAggregateSize} onOrientations={setOrientations}
           startedAt={aggregationStartedAt} error={aggregationError} onRun={() => { void submitAggregation() }}
           onViewResults={aggregationJob ? () => setShowSetup(false) : undefined}
         />
     }
     return <OverviewPage
-      molecule={molecule} fileSize={input?.file.size} conformerCount={conformers.length} hasAggregation={aggregationJob !== null}
+      molecule={molecule} file={input?.file ?? null} conformerCount={conformers.length} hasAggregation={aggregationJob !== null}
       onConformers={() => openConformers('3d')} onAnalytics={() => openConformers('analytics')}
       onAggregation={() => setScreen('aggregation')} onOptimization={() => setScreen('optimization')}
     />
@@ -246,7 +250,7 @@ export default function App() {
 
   return (
     <AppShell
-      height="auto"
+      height={isNarrow ? 'fill' : 'auto'}
       sideNav={
         <AppSidebar
           section={screen} onNavigate={setScreen}

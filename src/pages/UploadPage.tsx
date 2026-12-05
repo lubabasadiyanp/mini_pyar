@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Card } from '@astryxdesign/core/Card'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { Grid } from '@astryxdesign/core/Grid'
-import { HStack, Layout, LayoutContent, StackItem, VStack } from '@astryxdesign/core/Layout'
+import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Heading, Text } from '@astryxdesign/core/Text'
-import { MoleculeViewer3D } from '../components/MolecularViewer3D'
+import { Icon } from '@astryxdesign/core/Icon'
+import { ArrowLeftIcon } from '../components/icons'
+import StructurePreviewCard from '../components/StructurePreviewCard'
 import { sampleFile } from '../data/sampleStructure'
 import type { MoleculeInput } from '../types/molecular'
+import { formatFileSize, formula } from '../utils/describeStructure'
 
 interface UploadPageProps {
   file: File | null
@@ -20,83 +22,64 @@ interface UploadPageProps {
   onHome: () => void
 }
 
-function formatFileSize(size: number): string {
-  if (size < 1024) return `${size} bytes`
-  return size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`
-}
-
-// Element counts in Hill order: carbon, hydrogen, then the rest alphabetically.
-function formula({ atoms }: MoleculeInput) {
-  const counts = new Map<string, number>()
-  atoms.forEach(({ element }) => counts.set(element, (counts.get(element) ?? 0) + 1))
-  const rank = (element: string) => (counts.has('C') ? (element === 'C' ? 0 : element === 'H' ? 1 : 2) : 2)
-  return [...counts.keys()]
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-    .map((element) => `${element}${counts.get(element) === 1 ? '' : counts.get(element)}`)
-    .join(' ')
-}
+// Pulled back by the button's own padding so its text sits on the page column.
+const pullLeft = { marginInlineStart: 'calc(-1 * var(--spacing-3))' }
+const titleStyle = { ...pullLeft, fontWeight: 'var(--font-weight-semibold)' }
 
 export default function UploadPage({ file, molecule, error, onFileSelect, onContinue, onRemove, onHome }: UploadPageProps) {
-  const [preview, setPreview] = useState<{ file: File; xyz: string } | null>(null)
-
-  useEffect(() => {
-    if (!file) return
-    let active = true
-    void file.text().then((xyz) => { if (active) setPreview({ file, xyz }) })
-    return () => { active = false }
-  }, [file])
-
-  const xyz = file && preview?.file === file ? preview.xyz : null
+  const uploadCard = (
+    <Card padding={5} width="100%">
+      <VStack gap={4}>
+        <Heading level={2}>XYZ structure</Heading>
+        <FileInput
+          label="XYZ structure"
+          isLabelHidden
+          mode="dropzone"
+          placeholder="Drop an XYZ file here or browse"
+          accept=".xyz,chemical/x-xyz,text/plain"
+          value={file}
+          status={error ? { type: 'error', message: error } : undefined}
+          onChange={(value) => {
+            const next = Array.isArray(value) ? value[0] : value
+            if (next) onFileSelect(next)
+            else onRemove()
+          }}
+        />
+        {molecule && file && (
+          <MetadataList columns={3} orientation="vertical" label={{ position: 'top' }}>
+            <MetadataListItem label="Formula">{formula(molecule)}</MetadataListItem>
+            <MetadataListItem label="Atoms">{molecule.atomCount}</MetadataListItem>
+            <MetadataListItem label="File size">{formatFileSize(file.size)}</MetadataListItem>
+          </MetadataList>
+        )}
+        <HStack gap={2} wrap="wrap">
+          <Button label="Continue" variant="primary" isDisabled={!file || Boolean(error)} onClick={onContinue} />
+          <Button label="Load sample (ethanol)" onClick={() => onFileSelect(sampleFile())} />
+        </HStack>
+      </VStack>
+    </Card>
+  )
 
   return (
     <Layout
       height="auto"
-      contentWidth={960}
       content={
         <LayoutContent padding={0}>
-          <VStack padding={4} gap={6}>
-            <HStack gap={3} vAlign="center">
-              <StackItem size="fill"><Text weight="semibold">PyAR Molecular</Text></StackItem>
-              <Button label="Home" variant="ghost" onClick={onHome} />
+          <VStack padding={4} gap={6} width="100%" maxWidth={file ? 1120 : 560} style={{ marginInline: 'auto' }}>
+            <HStack>
+              <Button label="PyAR Molecular" tooltip="Home" variant="ghost" onClick={onHome} style={titleStyle} />
             </HStack>
-            <VStack gap={1}>
+            <VStack gap={1} hAlign="start">
+              <Button label="Back to home" tooltip="Back to home" variant="ghost" isIconOnly icon={<Icon icon={ArrowLeftIcon} />} onClick={onHome} style={pullLeft} />
               <Heading level={1}>Start with a structure</Heading>
               <Text color="secondary">Upload an XYZ molecular structure to continue to the analysis workflows</Text>
             </VStack>
-            <Grid columns={{ minWidth: 320, max: 2 }} gap={6} align="start">
-              <VStack gap={4}>
-                <FileInput
-                  label="XYZ structure"
-                  mode="dropzone"
-                  placeholder="Drop an XYZ file here or browse"
-                  accept=".xyz,chemical/x-xyz,text/plain"
-                  value={file}
-                  status={error ? { type: 'error', message: error } : undefined}
-                  onChange={(value) => {
-                    const next = Array.isArray(value) ? value[0] : value
-                    if (next) onFileSelect(next)
-                    else onRemove()
-                  }}
-                />
-                {molecule && file && (
-                  <MetadataList columns={3} orientation="vertical" label={{ position: 'top' }}>
-                    <MetadataListItem label="Formula">{formula(molecule)}</MetadataListItem>
-                    <MetadataListItem label="Atoms">{molecule.atomCount}</MetadataListItem>
-                    <MetadataListItem label="File size">{formatFileSize(file.size)}</MetadataListItem>
-                  </MetadataList>
-                )}
-                <HStack gap={2} wrap="wrap">
-                  <Button label="Continue" variant="primary" isDisabled={!file || Boolean(error)} onClick={onContinue} />
-                  <Button label="Load sample (ethanol)" onClick={() => onFileSelect(sampleFile())} />
-                </HStack>
-              </VStack>
-              <VStack gap={2}>
-                <Heading level={2}>Structure preview</Heading>
-                {xyz
-                  ? <MoleculeViewer3D xyzData={xyz} />
-                  : <EmptyState title="No structure loaded" description="The 3D view appears after you choose a file" isCompact />}
-              </VStack>
-            </Grid>
+            {file ? (
+              <Grid columns={{ minWidth: 320, max: 2 }} gap={4} align="stretch">
+                {uploadCard}
+                <StructurePreviewCard file={file} />
+              </Grid>
+            ) : uploadCard}
           </VStack>
         </LayoutContent>
       }

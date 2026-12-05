@@ -4,6 +4,7 @@ import { Theme } from '@astryxdesign/core/theme'
 import '@astryxdesign/core/reset.css'
 import '@astryxdesign/core/astryx.css'
 import './index.css'
+import './workspace.css'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import App from './App.tsx'
 

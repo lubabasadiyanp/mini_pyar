@@ -1,0 +1,3 @@
+/* Larger click area for the 20px clear-file button, without moving anything around it. */
+.astryx-file-input button[aria-label^="Clear"]{position:relative}
+.astryx-file-input button[aria-label^="Clear"]::after{content:"";position:absolute;inset:calc(-1 * var(--spacing-1-5))}

@@ -15,7 +15,7 @@ These values are a record. Use the tokens in code, never the hex or length value
 ## Colours
 | Token | Light (in use) | Dark |
 |---|---|---|
-| `--color-background-body` | `#f1f1f1` | `#1b1b1b` |
+| `--color-background-body` | `#edf0ed` | `#1b1b1b` |
 | `--color-background-surface` | `#ffffff` | `#262626` |
 | `--color-background-card` | `#ffffff` | `#1b1b1b` |
 | `--color-background-popover` | `#ffffff` | `#1b1b1b` |
@@ -82,6 +82,8 @@ Below 1024 wide with a coarse pointer, the theme enlarges these: 1.625, 1.375, 1
 | 5 | Aggregation | Set up, follow and inspect an aggregation job |
 | 6 | Geometry optimization | Set xTB parameters, run and export the optimized structure |
 
+Pages 3 to 6 keep a grey sidebar (`--color-background-body`) beside white content (`--color-background-surface`). Landing and Upload are grey with white panels.
+
 Pages 3 to 6 share a sidebar: file, replace and remove, workflows, run status and backend health.
 
 ## Interactive behaviours
@@ -101,7 +103,7 @@ Direction B, "Instrument": compact headings, a wider structure panel and tight s
 
 | Role | Value |
 |---|---|
-| Background | `#ffffff` |
+| Background | `#edf0ed`, the same grey as the workspace |
 | Text | `#14181c` |
 | Secondary text | `#4a5560` |
 | Border | `#d9dee3` |

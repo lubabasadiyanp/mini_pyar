@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Selector } from '@astryxdesign/core/Selector'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { Table } from '@astryxdesign/core/Table'
+import { Table, pixel } from '@astryxdesign/core/Table'
 import type { TableColumn } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { MoleculeViewer3D } from '../components/MolecularViewer3D'
@@ -16,6 +16,7 @@ import type { EnergyUnit } from '../data/conformerExport'
 import type { Conformer, MoleculeInput } from '../types/molecular'
 import { parseXyz } from '../utils/parseXyz'
 import EnergyChart from '../components/EnergyChart'
+import { useIsNarrow } from '../data/useIsNarrow'
 
 interface Props {
   molecule: MoleculeInput
@@ -37,6 +38,7 @@ type Row = {
 export default function ConformerResultsPage({
   molecule, conformers, selectedId, onSelect, tab, onTabChange,
 }: Props) {
+  const isNarrow = useIsNarrow()
   const [scope, setScope] = useState('all')
   const [unit, setUnit] = useState<EnergyUnit>('kcal/mol')
 
@@ -107,7 +109,7 @@ export default function ConformerResultsPage({
               </HStack>
             </VStack>
 
-            <MetadataList columns={4} orientation="vertical" label={{ position: 'top' }}>
+            <MetadataList columns={isNarrow ? 2 : 4} orientation="vertical" label={{ position: 'top' }}>
               <MetadataListItem label="Input file">{molecule.filename}</MetadataListItem>
               <MetadataListItem label="Input atoms">{molecule.atomCount}</MetadataListItem>
               <MetadataListItem label="Energy range">{`${relative(highest.energy)} ${unit}`}</MetadataListItem>
@@ -130,7 +132,13 @@ export default function ConformerResultsPage({
                   onChange={(value) => { if (value) setUnit(value as EnergyUnit) }}
                 />
               </HStack>
-              <Table<Row> data={rows} columns={columns} idKey="id" hasHover />
+              {isNarrow ? (
+                <VStack width="100%" style={{ overflowX: 'auto' }}>
+                  <VStack style={{ minWidth: 'calc(var(--spacing-12) * 13)' }}>
+                    <Table<Row> data={rows} columns={columns.map((column, index) => ({ ...column, width: pixel([64, 148, 148, 168, 96][index]) }))} idKey="id" hasHover />
+                  </VStack>
+                </VStack>
+              ) : <Table<Row> data={rows} columns={columns} idKey="id" hasHover />}
             </VStack>
 
             <TabList value={tab} onChange={(value) => onTabChange(value as Props['tab'])} hasDivider>

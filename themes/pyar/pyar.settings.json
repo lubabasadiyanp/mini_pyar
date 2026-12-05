@@ -57,6 +57,12 @@
       "thing": "accent",
       "value": "#1d4e89",
       "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#edf0ed",
+      "source": "token",
+      "mode": "light"
     }
   ],
   "lifted": [],

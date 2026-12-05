@@ -13,6 +13,7 @@ import RunProgress from './RunProgress'
 import { MoleculeViewer3D } from './MolecularViewer3D'
 import { saveFile } from '../data/conformerExport'
 import type { XtbState } from '../data/useXtbOptimization'
+import { useIsNarrow } from '../data/useIsNarrow'
 
 const METHODS = [
   { value: '0', label: 'GFN0-xTB' },
@@ -24,6 +25,7 @@ const METHODS = [
 export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
   const { result, startedAt } = xtb
   const isRunning = startedAt !== null
+  const isNarrow = useIsNarrow()
 
   return (
     <PageFrame>
@@ -35,13 +37,13 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
       <VStack gap={4}>
         <FileInput
           label="XYZ structure"
-          description="Uploaded file preselected"
+          description={xtb.isUploadedFile ? 'Uploaded file preselected' : undefined}
           accept=".xyz,chemical/x-xyz,text/plain"
           value={xtb.file}
           isDisabled={isRunning}
           onChange={(value) => xtb.chooseFile(Array.isArray(value) ? value[0] ?? null : value)}
         />
-        <Grid columns={3} gap={3}>
+        <Grid columns={isNarrow ? 1 : 3} gap={3}>
           <TextInput label="Charge" inputMode="numeric" value={xtb.charge} onChange={(value) => xtb.setCharge(value)} isDisabled={isRunning} />
           <TextInput label="UHF (unpaired electrons)" inputMode="numeric" value={xtb.uhf} onChange={(value) => xtb.setUhf(value)} isDisabled={isRunning} />
           <Selector label="Method" options={METHODS} value={xtb.gfn} onChange={(value) => { if (value) xtb.setGfn(value) }} isDisabled={isRunning} />

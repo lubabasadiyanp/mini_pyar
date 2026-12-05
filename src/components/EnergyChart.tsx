@@ -1,5 +1,8 @@
 // Astryx core has no chart component, so this is plain SVG coloured with theme tokens.
 import { useState } from 'react'
+import { VStack } from '@astryxdesign/core/Layout'
+import { Text } from '@astryxdesign/core/Text'
+import { useIsNarrow } from '../data/useIsNarrow'
 
 interface Props {
   points: { id: string; label: string; value: number }[]
@@ -10,7 +13,6 @@ interface Props {
 
 // Plot area in viewBox units.
 const LEFT = 64
-const RIGHT = 1104
 const TOP = 40
 const BASE = 232
 
@@ -27,6 +29,11 @@ function niceAxis(max: number) {
 
 export default function EnergyChart({ points, digits, selectedId, onSelect }: Props) {
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  const isNarrow = useIsNarrow()
+  if (points.length < 2) return <Text color="secondary">Only one conformer is shown, so there is no energy difference to plot</Text>
+  // Narrow screens draw at close to 1:1 and scroll sideways when there are many conformers.
+  const width = isNarrow ? Math.max(360, LEFT + 64 * points.length + 16) : 1120
+  const RIGHT = width - 16
   const { top, ticks, decimals } = niceAxis(Math.max(...points.map((point) => point.value)))
   const slot = (RIGHT - LEFT) / points.length
   const yAt = (value: number) => BASE - (value / top) * (BASE - TOP)
@@ -34,7 +41,8 @@ export default function EnergyChart({ points, digits, selectedId, onSelect }: Pr
   const strong = { ...text, fill: 'var(--color-text-primary)' }
 
   return (
-    <svg viewBox="0 0 1120 320" width="100%" role="group" aria-label="Relative energy by conformer rank">
+    <VStack width="100%" style={isNarrow ? { overflowX: 'auto' } : undefined}>
+    <svg viewBox={`0 0 ${width} 320`} width="100%" role="group" aria-label="Relative energy by conformer rank" style={isNarrow ? { minWidth: width, flexShrink: 0 } : undefined}>
       {ticks.map((tick) => (
         <g key={tick}>
           <line x1={LEFT} x2={RIGHT} y1={yAt(tick)} y2={yAt(tick)} style={{ stroke: 'var(--color-border)' }} />
@@ -77,5 +85,6 @@ export default function EnergyChart({ points, digits, selectedId, onSelect }: Pr
       })}
       <text x={(LEFT + RIGHT) / 2} y={308} textAnchor="middle" style={text}>Conformer rank</text>
     </svg>
+    </VStack>
   )
 }

@@ -84,7 +84,7 @@ export function useXtbOptimization(uploadedFile: File | null) {
     }
   }
 
-  return { file, chooseFile, charge, setCharge, uhf, setUhf, gfn, setGfn, startedAt, error, result, optimize, reset }
+  return { file, isUploadedFile: otherFile === null && file !== null, chooseFile, charge, setCharge, uhf, setUhf, gfn, setGfn, startedAt, error, result, optimize, reset }
 }
 
 export type XtbState = ReturnType<typeof useXtbOptimization>

@@ -5,15 +5,17 @@ import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import PageFrame from '../components/PageFrame'
 import RunProgress from '../components/RunProgress'
+import StructurePreviewCard from '../components/StructurePreviewCard'
 
 interface Props {
   filename?: string
+  file: File | null
   startedAt: number | null
   error: string
   onRun: () => void
 }
 
-export default function ConformerRunPage({ filename, startedAt, error, onRun }: Props) {
+export default function ConformerRunPage({ file, filename, startedAt, error, onRun }: Props) {
   const isRunning = startedAt !== null
   const [summary, ...log] = error.split('\n')
   return (
@@ -32,6 +34,7 @@ export default function ConformerRunPage({ filename, startedAt, error, onRun }: 
           {log.length > 0 && <CodeBlock title="PyAR output" code={log.join('\n')} width="100%" maxHeight="calc(var(--spacing-12) * 6)" isWrapped />}
         </VStack>
       )}
+      {file && <StructurePreviewCard file={file} />}
     </PageFrame>
   )
 }

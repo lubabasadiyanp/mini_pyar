@@ -36,7 +36,7 @@
         "source": "src/App.css"
       },
       "landing-background": {
-        "value": "#ffffff",
+        "value": "#edf0ed",
         "source": "src/App.css"
       },
       "landing-border": {
@@ -83,7 +83,8 @@
   "decisions": [
     "2026-12-05: Direction B, Instrument, chosen for the landing page",
     "2026-12-05: Blue accent #1d4e89 shared by landing and workspace",
-    "2026-12-05: Tokens locked locally only"
+    "2026-12-05: Tokens locked locally only",
+    "2026-12-05: Overview shows file facts and workflows beside a 3D preview; landing CSS reduced to used rules with token variables"
   ],
   "evidence": [
     {

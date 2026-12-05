@@ -15,6 +15,7 @@ import type { TableColumn } from '@astryxdesign/core/Table'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import PageFrame from '../components/PageFrame'
 import RunProgress from '../components/RunProgress'
+import StructurePreviewCard from '../components/StructurePreviewCard'
 import { MoleculeViewer3D } from '../components/MolecularViewer3D'
 import { loadAggregationXyz } from '../api'
 import { saveFile } from '../data/conformerExport'
@@ -23,6 +24,7 @@ import type { AggregationJob, AggregationNode } from '../types/molecular'
 
 interface SetupProps {
   filename: string
+  file: File | null
   aggregateSize: number
   orientations: number
   onAggregateSize: (value: number) => void
@@ -59,6 +61,7 @@ export function AggregationSetup(props: SetupProps) {
       </HStack>
       {props.startedAt !== null && <RunProgress title="Starting aggregation" detail="Sending the structure to the aggregation service" startedAt={props.startedAt} />}
       {props.error && <Banner status="error" title="Aggregation could not be started" description={props.error} />}
+      {props.file && <StructurePreviewCard file={props.file} />}
     </PageFrame>
   )
 }

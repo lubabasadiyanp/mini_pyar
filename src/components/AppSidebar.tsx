@@ -1,7 +1,9 @@
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { FileInput } from '@astryxdesign/core/FileInput'
+import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { ArrowLeftIcon } from './icons'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
@@ -76,10 +78,10 @@ export default function AppSidebar(props: Props) {
             <StatusDot variant={health.variant} label={health.text} />
             <Text type="supporting">{health.text}</Text>
           </HStack>
-          <VStack gap={1} hAlign="start">
-            {quiet('Back to upload', props.onUpload)}
-            {quiet('Home', props.onHome)}
-          </VStack>
+          <HStack gap={2} vAlign="center">
+            <Button label="Back to upload" tooltip="Back to upload" variant="ghost" isIconOnly icon={<Icon icon={ArrowLeftIcon} />} onClick={props.onUpload} style={{ marginInlineStart: 'calc(-1 * var(--spacing-2))' }} />
+            <Button label="Home" variant="ghost" size="sm" onClick={props.onHome} />
+          </HStack>
         </VStack>
       }
     >
