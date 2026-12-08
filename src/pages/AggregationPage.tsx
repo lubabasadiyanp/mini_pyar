@@ -3,6 +3,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { Collapsible } from '@astryxdesign/core/Collapsible'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout'
@@ -18,8 +19,12 @@ import RunProgress from '../components/RunProgress'
 import StructurePreviewCard from '../components/StructurePreviewCard'
 import { MoleculeViewer3D } from '../components/MolecularViewer3D'
 import { loadAggregationXyz } from '../api'
+import { combinedXyz, structuresToCsv } from '../data/aggregationExport'
 import { saveFile } from '../data/conformerExport'
 import { parseXyz } from '../utils/parseXyz'
+import { formatFormula } from '../utils/describeStructure'
+import { clickedRowIndex } from '../utils/rowIndex'
+import { useRevealViewer } from '../data/useRevealViewer'
 import type { AggregationJob, AggregationNode } from '../types/molecular'
 
 interface SetupProps {
@@ -158,8 +163,25 @@ export function AggregationResults({ job, inputFilename, startedAt, selectedId, 
     }
   }
 
+  const [exportError, setExportError] = useState('')
+  const baseName = inputFilename.replace(/\.xyz$/i, '')
+
+  const downloadAll = async () => {
+    setExportError('')
+    try {
+      saveFile(`${baseName}_aggregation_all.xyz`, await combinedXyz(job.nodes.filter((node) => node.id !== 'input')), 'chemical/x-xyz')
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : 'Could not download the structures.')
+    }
+  }
+
   const isNarrow = useMediaQuery('(max-width: 40rem)')
-  const rows = treeRows(job.nodes)
+  const isWide = useMediaQuery('(min-width: 1100px)')
+  const [viewerRef, revealViewer] = useRevealViewer<HTMLDivElement>(Boolean(current?.xyz || current?.error))
+  // The uploaded input is not a result, so stages start with the first candidate.
+  const results = job.nodes.filter((node) => node.id !== 'input')
+  const rows = treeRows(results)
+  const candidates = results.length
   const hasUnfinished = rows.some((row) => row.status !== 'completed')
   const message = job.message?.replace(/\.$/, '')
 
@@ -176,10 +198,8 @@ export function AggregationResults({ job, inputFilename, startedAt, selectedId, 
             size="sm"
             variant={row.id === selectedId ? 'secondary' : 'ghost'}
             aria-pressed={row.id === selectedId}
-            onClick={() => onSelect(row.id)}
             style={{ marginInlineStart: 'calc(-1 * var(--spacing-3))' }}
           />
-          {row.id === selectedId && <StatusDot variant="accent" label="Selected structure" />}
         </HStack>
       ),
     },
@@ -187,7 +207,18 @@ export function AggregationResults({ job, inputFilename, startedAt, selectedId, 
     { key: 'energy', header: 'Energy (Eh)', align: 'end', renderCell: (row) => <Text hasTabularNumbers>{row.energy}</Text> },
     ...(!isNarrow && hasUnfinished ? [{ key: 'status', header: 'Status', renderCell: (row: Row) => <Text>{row.status === 'completed' ? '' : row.status}</Text> } as TableColumn<Row>] : []),
   ]
-  const candidates = job.nodes.filter((node) => node.id !== 'input').length
+  const jobLog = job.logs?.length ? (
+    <Collapsible trigger={`PyAR job log, ${Math.min(job.logs.length, 20)} recent lines`} defaultIsOpen={false}>
+      <CodeBlock code={job.logs.slice(-20).join('\n')} width="100%" isWrapped />
+    </Collapsible>
+  ) : null
+
+  const pickRow = (target: EventTarget) => {
+    const row = rows[clickedRowIndex(target)]
+    if (!row) return
+    onSelect(row.id)
+    revealViewer()
+  }
 
   return (
     <PageFrame>
@@ -198,60 +229,79 @@ export function AggregationResults({ job, inputFilename, startedAt, selectedId, 
             <Text color="secondary" wordBreak="break-all">{`${inputFilename}, job ${job.job_id}`}</Text>
           </VStack>
         </StackItem>
-        {isFinished && <Button label="New aggregation" variant="primary" onClick={onNewJob} />}
+        <HStack gap={3} wrap="wrap">
+          {isFinished && <Button label="New aggregation" variant={candidates === 0 ? 'primary' : 'secondary'} onClick={onNewJob} />}
+          {candidates > 0 && <>
+            <Button label="Export all as CSV" onClick={() => saveFile(`${baseName}_aggregation.csv`, structuresToCsv(results), 'text/csv')} />
+            <DropdownMenu
+              button={{ label: 'Download', variant: 'primary' }}
+              alignment="end"
+              items={[
+                { label: 'Download selected XYZ', isDisabled: !selected || selected.id === 'input' || (!selected.xyz && !selected.xyz_url), onClick: () => { void download() } },
+                { label: `Download all ${candidates} structures (one XYZ file)`, onClick: () => { void downloadAll() } },
+              ]}
+            />
+          </>}
+        </HStack>
       </HStack>
+      {exportError && <Banner status="error" title="Download failed" description={exportError} />}
 
       {job.status === 'completed' && (
         <HStack gap={2} vAlign="center">
           <StatusDot variant="success" label="Job completed" />
-          <Text>{message ? `Completed. ${message}` : 'Completed'}</Text>
+          <Text>{message ?? 'Completed'}</Text>
         </HStack>
       )}
       {job.status === 'failed' && <Banner status="error" title="Job failed" description={message} />}
-      {!isFinished && <RunProgress title={`Aggregation ${job.status}`} detail={message ?? 'Waiting for the first update'} startedAt={startedAt} percent={job.progress ?? 0} />}
+      {!isFinished && <RunProgress title={`Aggregation ${job.status}`} detail={message ?? 'Waiting for the first update'} startedAt={startedAt} percent={job.progress} />}
 
+      {candidates === 0 ? (
+        <VStack gap={3}>
+          <Text color="secondary">{isFinished ? 'No result structures were returned' : 'Stages and structures appear when the first result is ready'}</Text>
+          {jobLog}
+        </VStack>
+      ) : (
+      <Grid columns={isWide ? 2 : 1} gap={5} align="start" style={{ gridTemplateColumns: isWide ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }}>
       <VStack gap={2}>
         <Heading level={2}>{`Stages, ${candidates} ${candidates === 1 ? 'candidate' : 'candidates'}`}</Heading>
-        <VStack style={{ maxHeight: 'calc(var(--spacing-12) * 7)', overflow: 'auto' }}>
-          {job.nodes.length
-            ? <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="compact" />
-            : <EmptyState title="No workflow structures returned" description="The aggregation service has not provided any structures" isCompact />}
+        <VStack onClick={(event) => pickRow(event.target)} style={{ maxHeight: isWide ? 'calc(var(--spacing-12) * 13)' : 'calc(var(--spacing-12) * 7)', overflow: 'auto' }}>
+          <Table<Row> data={rows} columns={columns} idKey="id" hasHover density="compact" />
         </VStack>
-        {job.logs?.length ? (
-          <Collapsible trigger={`PyAR job log, ${Math.min(job.logs.length, 20)} recent lines`} defaultIsOpen={false}>
-            <CodeBlock code={job.logs.slice(-20).join('\n')} width="100%" isWrapped />
-          </Collapsible>
-        ) : null}
+        {jobLog}
       </VStack>
 
-      {selected ? (
+      {selected && selected.id !== 'input' ? (
         <VStack gap={4}>
           <HStack gap={3} vAlign="center" wrap="wrap">
             <StackItem size="fill">
-              <HStack gap={2} vAlign="center">
-                <Heading level={2}>{shortName(selected.id)}</Heading>
-                <StatusDot variant="accent" label="Selected structure" />
-              </HStack>
+              <Heading level={2}>{shortName(selected.id)}</Heading>
             </StackItem>
-            <Button label="Download selected XYZ" isDisabled={!selected.xyz && !selected.xyz_url} onClick={() => { void download() }} />
           </HStack>
-          <MetadataList columns={3} orientation="vertical" label={{ position: 'top' }}>
-            <MetadataListItem label="Structure ID">{selected.id}</MetadataListItem>
-            <MetadataListItem label="Aggregation stage">{shown(selected.stage_label)}</MetadataListItem>
-            <MetadataListItem label="Parent ID">{shown(selected.parent_id)}</MetadataListItem>
-            <MetadataListItem label="Formula">{shown(selected.formula)}</MetadataListItem>
-            <MetadataListItem label="Atom count">{shown(selected.atom_count)}</MetadataListItem>
-            <MetadataListItem label="Energy">{typeof selected.energy_hartree === 'number' ? `${energyText(selected.energy_hartree)} Eh` : 'Not available'}</MetadataListItem>
-            <MetadataListItem label="Status">{shown(selected.status)}</MetadataListItem>
-          </MetadataList>
-          {selected.output_file && <Text color="secondary" wordBreak="break-all">{`Output: ${selected.output_file}`}</Text>}
+          <VStack ref={viewerRef} minHeight="calc(var(--spacing-12) * 10)">
           {current?.error
             ? <Banner status="error" title="Structure unavailable" description={current.error} />
             : current?.xyz
               ? <MoleculeViewer3D xyzData={current.xyz} />
               : <Text color="secondary">Loading selected structure…</Text>}
+          </VStack>
+          <MetadataList columns={3} orientation="vertical" label={{ position: 'top' }}>
+            <MetadataListItem label="Energy">{typeof selected.energy_hartree === 'number' ? `${energyText(selected.energy_hartree)} Eh` : 'Not available'}</MetadataListItem>
+            <MetadataListItem label="Formula">{selected.formula ? formatFormula(selected.formula) : 'Not available'}</MetadataListItem>
+            <MetadataListItem label="Atom count">{shown(selected.atom_count)}</MetadataListItem>
+          </MetadataList>
+          <Collapsible trigger="Structure details" defaultIsOpen={false}>
+            <MetadataList columns="single">
+              <MetadataListItem label="Structure ID">{selected.id}</MetadataListItem>
+              <MetadataListItem label="Aggregation stage">{shown(selected.stage_label)}</MetadataListItem>
+              <MetadataListItem label="Parent ID">{shown(selected.parent_id)}</MetadataListItem>
+              {selected.status !== 'completed' && <MetadataListItem label="Status">{shown(selected.status)}</MetadataListItem>}
+              {selected.output_file && <MetadataListItem label="Output file">{selected.output_file}</MetadataListItem>}
+            </MetadataList>
+          </Collapsible>
         </VStack>
       ) : <EmptyState title="Select a structure" description="Properties and the 3D view appear here" isCompact />}
+      </Grid>
+      )}
     </PageFrame>
   )
 }

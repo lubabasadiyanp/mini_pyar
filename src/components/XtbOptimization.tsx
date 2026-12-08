@@ -4,6 +4,7 @@ import { CodeBlock } from '@astryxdesign/core/CodeBlock'
 import { FileInput } from '@astryxdesign/core/FileInput'
 import { Grid } from '@astryxdesign/core/Grid'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Heading, Text } from '@astryxdesign/core/Text'
@@ -14,6 +15,7 @@ import { MoleculeViewer3D } from './MolecularViewer3D'
 import { saveFile } from '../data/conformerExport'
 import type { XtbState } from '../data/useXtbOptimization'
 import { useIsNarrow } from '../data/useIsNarrow'
+import { useFileText } from '../data/useFileText'
 
 const METHODS = [
   { value: '0', label: 'GFN0-xTB' },
@@ -26,6 +28,8 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
   const { result, startedAt } = xtb
   const isRunning = startedAt !== null
   const isNarrow = useIsNarrow()
+  const isWide = useMediaQuery('(min-width: 1100px)')
+  const inputXyz = useFileText(xtb.file)
 
   return (
     <PageFrame>
@@ -35,6 +39,7 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
       </VStack>
 
       <VStack gap={4}>
+        <Grid columns={isWide ? 4 : 1} gap={3} align="end">
         <FileInput
           label="XYZ structure"
           description={xtb.isUploadedFile ? 'Uploaded file preselected' : undefined}
@@ -43,10 +48,11 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
           isDisabled={isRunning}
           onChange={(value) => xtb.chooseFile(Array.isArray(value) ? value[0] ?? null : value)}
         />
-        <Grid columns={isNarrow ? 1 : 3} gap={3}>
+        <Grid columns={isNarrow ? 1 : 3} gap={3} style={isWide ? { gridColumn: 'span 3' } : undefined}>
           <TextInput label="Charge" inputMode="numeric" value={xtb.charge} onChange={(value) => xtb.setCharge(value)} isDisabled={isRunning} />
           <TextInput label="UHF (unpaired electrons)" inputMode="numeric" value={xtb.uhf} onChange={(value) => xtb.setUhf(value)} isDisabled={isRunning} />
           <Selector label="Method" options={METHODS} value={xtb.gfn} onChange={(value) => { if (value) xtb.setGfn(value) }} isDisabled={isRunning} />
+        </Grid>
         </Grid>
         <HStack>
           <Button label={isRunning ? 'Optimizing geometry…' : 'Optimize geometry'} variant="primary" isDisabled={isRunning || !xtb.file} onClick={() => { void xtb.optimize() }} />
@@ -59,7 +65,7 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
       {result && (
         <VStack gap={4}>
           <HStack gap={3} vAlign="center" wrap="wrap">
-            <StackItem size="fill"><Heading level={2}>Optimized structure</Heading></StackItem>
+            <StackItem size="fill"><Heading level={2}>Optimization result</Heading></StackItem>
             <Button
               label="Download optimized XYZ"
               onClick={() => saveFile(`${result.filename.replace(/\.xyz$/i, '') || 'molecule'}_optimized.xyz`, result.xyz, 'chemical/x-xyz;charset=utf-8')}
@@ -69,7 +75,16 @@ export default function XtbOptimization({ xtb }: { xtb: XtbState }) {
             <MetadataListItem label="File">{result.filename}</MetadataListItem>
             <MetadataListItem label="Total energy">{`${result.energy.toFixed(6)} Eh`}</MetadataListItem>
           </MetadataList>
-          <MoleculeViewer3D xyzData={result.xyz} />
+          <Grid columns={isWide ? 2 : 1} gap={4} align="start" style={{ gridTemplateColumns: isWide ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }}>
+            <VStack gap={2}>
+              <Heading level={3}>Input</Heading>
+              {inputXyz && <MoleculeViewer3D xyzData={inputXyz} />}
+            </VStack>
+            <VStack gap={2}>
+              <Heading level={3}>Optimized</Heading>
+              <MoleculeViewer3D xyzData={result.xyz} />
+            </VStack>
+          </Grid>
           <CodeBlock title="Optimized XYZ coordinates" code={result.xyz} width="100%" maxHeight="calc(var(--spacing-12) * 6)" />
         </VStack>
       )}

@@ -14,7 +14,7 @@ const STYLES = {
   stick: { stick: { radius: 0.22 } },
 }
 
-export function MoleculeViewer3D({ xyzData, style = 'ballAndStick' }: { xyzData: string; style?: ViewStyle }) {
+export function MoleculeViewer3D({ xyzData, style = 'ballAndStick', height = 'calc(var(--spacing-12) * 9)' }: { xyzData: string; style?: ViewStyle; height?: string }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<ReturnType<typeof $3Dmol.createViewer> | null>(null)
   const [currentStyle, setCurrentStyle] = useState<ViewStyle>(style)
@@ -60,7 +60,7 @@ export function MoleculeViewer3D({ xyzData, style = 'ballAndStick' }: { xyzData:
       <VStack
         ref={containerRef}
         width="100%"
-        height="calc(var(--spacing-12) * 9)"
+        height={height}
         style={{ position: 'relative', border: 'var(--border-width) solid var(--color-border-emphasized)', borderRadius: 'var(--radius-container)', overflow: 'hidden' }}
       />
     </VStack>

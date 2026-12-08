@@ -16,7 +16,7 @@ export function saveFile(filename: string, content: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function csvCell(value: string | number) {
+export function csvCell(value: string | number) {
   const text = String(value)
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }

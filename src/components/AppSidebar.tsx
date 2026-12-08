@@ -1,13 +1,13 @@
+import { useAppShellMobile } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
-import { FileInput } from '@astryxdesign/core/FileInput'
+import { Card } from '@astryxdesign/core/Card'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
-import { ArrowLeftIcon } from './icons'
-import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import { HomeIcon, TrashIcon, UploadIcon } from './icons'
+import { SideNav, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
-import type { BackendHealth } from '../data/useBackendHealth'
 
 export type Section = 'overview' | 'conformers' | 'aggregation' | 'optimization'
 
@@ -19,25 +19,14 @@ interface Props {
   conformerCount: number
   structureCount: number
   runs: string[]
-  health: BackendHealth
-  onFileSelect: (file: File) => void
   onRemove: () => void
   onUpload: () => void
   onHome: () => void
 }
 
-const HEALTH = {
-  checking: { variant: 'neutral', text: 'Checking backend…' },
-  online: { variant: 'success', text: 'Backend online' },
-  offline: { variant: 'error', text: 'Backend offline' },
-} as const
-
 export default function AppSidebar(props: Props) {
-  const health = HEALTH[props.health]
-  // Pulled back by the button's own padding so its text sits on the sidebar column.
-  const quiet = (label: string, onClick: () => void) => (
-    <Button label={label} variant="ghost" size="sm" onClick={onClick} style={{ marginInlineStart: 'calc(-1 * var(--spacing-3))' }} />
-  )
+  const { closeMobileNav } = useAppShellMobile()
+  const leaveFor = (action: () => void) => () => { closeMobileNav(); action() }
   const item = (section: Section, label: string, count = 0) => (
     <SideNavItem
       label={label}
@@ -48,44 +37,44 @@ export default function AppSidebar(props: Props) {
   )
   return (
     <SideNav
-      header={<SideNavHeading heading="PyAR Molecular" subheading="Analysis workspace" />}
-      topContent={
-        <VStack gap={2} paddingInline={2}>
+      header={
+        <HStack className="sidebar-brand-heading" gap={2} vAlign="center" hAlign="between">
           <VStack gap={0}>
-            <Text weight="semibold" wordBreak="break-all">{props.filename ?? 'No file loaded'}</Text>
-            {props.filename && <Text type="supporting" color="secondary">{`${props.atomCount} atoms, XYZ`}</Text>}
+            <span className="sidebar-brand-wordmark"><span>PY</span>AR<span className="sidebar-brand-dot">·</span>MOLECULAR</span>
+            <Text type="supporting" color="secondary">Analysis workspace</Text>
           </VStack>
-          <FileInput
-            label={props.filename ? 'Replace file' : 'Upload file'}
-            isLabelHidden
-            placeholder={props.filename ? 'Replace file' : 'Upload XYZ file'}
-            accept=".xyz,chemical/x-xyz,text/plain"
-            value={null}
-            onChange={(value) => { const file = Array.isArray(value) ? value[0] : value; if (file) props.onFileSelect(file) }}
-          />
-          {props.filename && <HStack>{quiet('Remove file', props.onRemove)}</HStack>}
+          <Button label="Home" tooltip="Home" size="sm" variant="ghost" isIconOnly icon={<Icon icon={HomeIcon} />} onClick={leaveFor(props.onHome)} style={{ marginInlineEnd: 'var(--spacing-3)' }} />
+        </HStack>
+      }
+      topContent={
+        <VStack paddingInline={2}>
+          {props.filename ? (
+            <Card padding={3} width="100%">
+              <HStack gap={2} hAlign="between" vAlign="start">
+                <VStack gap={0}>
+                  <Text weight="semibold" wordBreak="break-all">{props.filename}</Text>
+                  <Text type="supporting" color="secondary">{`${props.atomCount} atoms, XYZ`}</Text>
+                </VStack>
+                <Button label="Remove molecule" tooltip="Remove molecule" size="sm" variant="ghost" isIconOnly icon={<Icon icon={TrashIcon} />} onClick={props.onRemove} />
+              </HStack>
+            </Card>
+          ) : (
+            <Button label="Upload XYZ file" variant="primary" icon={<Icon icon={UploadIcon} />} onClick={leaveFor(props.onUpload)} />
+          )}
         </VStack>
       }
-      footer={
+      footer={props.runs.length > 0 ? (
         <VStack gap={2} paddingInline={2} role="status">
-          {(props.runs.length ? props.runs : ['No calculation running']).map((run) => (
+          {props.runs.map((run) => (
             <HStack key={run} gap={2} vAlign="center">
-              <StatusDot variant={props.runs.length ? 'accent' : 'neutral'} label={run} />
+              <StatusDot variant="accent" label={run} />
               <Text type="supporting">{run}</Text>
             </HStack>
           ))}
-          <HStack gap={2} vAlign="center">
-            <StatusDot variant={health.variant} label={health.text} />
-            <Text type="supporting">{health.text}</Text>
-          </HStack>
-          <HStack gap={2} vAlign="center">
-            <Button label="Back to upload" tooltip="Back to upload" variant="ghost" isIconOnly icon={<Icon icon={ArrowLeftIcon} />} onClick={props.onUpload} style={{ marginInlineStart: 'calc(-1 * var(--spacing-2))' }} />
-            <Button label="Home" variant="ghost" size="sm" onClick={props.onHome} />
-          </HStack>
         </VStack>
-      }
+      ) : undefined}
     >
-      <SideNavSection title="Workflows">
+      <SideNavSection title="Workflows" className="workflow-navigation-section">
         {item('overview', 'Overview')}
         {item('conformers', 'Conformers', props.conformerCount)}
         {item('aggregation', 'Aggregation', props.structureCount)}

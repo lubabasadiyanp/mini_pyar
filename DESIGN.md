@@ -75,23 +75,24 @@ Below 1024 wide with a coarse pointer, the theme enlarges these: 1.625, 1.375, 1
 ## Pages
 | # | Page | Purpose |
 |---|---|---|
-| 1 | Landing | Say what the application does and open a workflow |
-| 2 | Upload | Choose, validate and preview an XYZ structure |
+| 1 | Landing | Say what the application does and start an upload: hero, problem, features and workflow, where the page ends. Upload XYZ file appears in the hero and the workflow band |
+| 2 | Upload dialog | Choose and validate an XYZ structure, over the landing page or the workspace; the 3D preview is on Overview |
 | 3 | Overview | Show the loaded file and give entry to each workflow |
 | 4 | Conformers | Run, rank, inspect and export conformers |
 | 5 | Aggregation | Set up, follow and inspect an aggregation job |
 | 6 | Geometry optimization | Set xTB parameters, run and export the optimized structure |
 
-Pages 3 to 6 keep a grey sidebar (`--color-background-body`) beside white content (`--color-background-surface`). Landing and Upload are grey with white panels.
+Pages 3 to 6 keep a grey sidebar (`--color-background-body`) beside white content (`--color-background-surface`). Landing is grey with white panels; the upload dialog is white over a dimmed backdrop.
 
-Pages 3 to 6 share a sidebar: file, replace and remove, workflows, run status and backend health.
+Pages 3 to 6 share a sidebar: a Home icon beside the product name, a file box with a plain delete icon (or Upload XYZ file when empty), workflows, and run status only while something runs. Overview is headed by the molecular formula.
 
 ## Interactive behaviours
 | Behaviour | Rule |
 |---|---|
-| Upload | Browse, drag and drop, or load a sample; errors appear inline |
-| Replace or remove | Confirm first if results or runs would be cleared |
-| Running | Elapsed-time text; a plain progress bar for aggregation only; runs continue across pages |
+| Upload | Opens as a dialog; Escape, the Close button or the backdrop dismiss it; browse or drag and drop; shows formula, atom count and file size; Show preview opens the 3D view in a second dialog; a red delete icon (tooltip "Remove molecule") clears the file; errors appear inline; Continue opens Overview |
+| Remove | Confirm first if results or runs would be cleared |
+| Aggregation export | Header holds Export all as CSV and a blue Download menu: selected XYZ, or all structures in one multi-structure XYZ file |
+| Running | Elapsed-time text; a plain progress bar for aggregation only, with the percentage estimated from the PyAR log at aggregate size 2 and hidden when unknown; stages appear with the first result and the input is not listed; runs continue across pages |
 | Selection | Table, chart, details, viewer and download stay in step |
 | 3D viewer | Ball and stick, space filling and stick; zoom, reset and mouse rotation |
 | Errors | Shown where the action happened; a banner when the backend is offline |

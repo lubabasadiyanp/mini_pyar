@@ -32,19 +32,19 @@ export default function OverviewPage(props: Props) {
         <LayoutContent padding={0}>
           <VStack padding={4} gap={6} width="100%" maxWidth={1120}>
             <VStack gap={1}>
-              <Heading level={1}>{molecule.filename}</Heading>
+              <Heading level={1}>{formula(molecule)}</Heading>
               <Text color="secondary">Loaded structure and available workflows</Text>
             </VStack>
             <Grid columns={{ minWidth: 320, max: 2 }} gap={4} align="start">
               <VStack gap={4}>
                 <Card padding={5} width="100%">
                   <MetadataList columns={3} orientation="vertical" label={{ position: 'top' }}>
-                    <MetadataListItem label="Formula">{formula(molecule)}</MetadataListItem>
+                    <MetadataListItem label="File">{molecule.filename}</MetadataListItem>
                     <MetadataListItem label="Atoms">{molecule.atomCount}</MetadataListItem>
                     <MetadataListItem label="File size">{formatFileSize(file.size)}</MetadataListItem>
                   </MetadataList>
                 </Card>
-                <List hasDividers header={<Heading level={2}>Workflows</Heading>}>
+                <List hasDividers header={<Heading level={2}>Choose a workflow</Heading>}>
                   <ListItem label="Conformers" description={props.conformerCount ? `${props.conformerCount} results available` : 'Run PyAR and xTB conformer analysis'} onClick={props.onConformers} />
                   <ListItem label="Aggregation" description={props.hasAggregation ? 'Open the current aggregation job' : 'Configure and run a PyAR aggregation job'} onClick={props.onAggregation} />
                   <ListItem label="Geometry optimization" description="Optimize a structure with xTB" onClick={props.onOptimization} />

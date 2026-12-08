@@ -12,7 +12,8 @@ import ConformerResultsPage from './pages/ConformerResultsPage'
 import ConformerRunPage from './pages/ConformerRunPage'
 import LandingPage from './pages/LandingPage'
 import OverviewPage from './pages/OverviewPage'
-import UploadPage from './pages/UploadPage'
+import UploadDialog from './components/UploadDialog'
+import { aggregationPercent } from './utils/aggregationProgress'
 import { parseXyz } from './utils/parseXyz'
 import { useBackendHealth } from './data/useBackendHealth'
 import { useIsNarrow } from './data/useIsNarrow'
@@ -22,7 +23,7 @@ import { useXtbOptimization } from './data/useXtbOptimization'
 import type { AggregationJob, Conformer, MoleculeInput } from './types/molecular'
 import { API_BASE_URL, getAggregationJob, runAggregation } from './api'
 
-type Screen = 'landing' | 'upload' | Section
+type Screen = 'landing' | Section
 type Loaded = { file: File; text: string; molecule: MoleculeInput }
 
 function toLoaded(file: File, text: string): Loaded {
@@ -50,12 +51,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export default function App() {
   const [restored] = useState(restore)
   const saved = restored?.session
-  const [screen, setScreen] = useState<Screen>(saved?.screen ?? 'landing')
+  // Sessions save an open upload dialog as 'upload'.
+  const [screen, setScreen] = useState<Screen>(!saved || saved.screen === 'upload' ? 'landing' : saved.screen)
+  const [isUploadOpen, setUploadOpen] = useState(saved?.screen === 'upload')
   const [input, setInput] = useState<Loaded | null>(restored?.input ?? null)
   // A file change waiting for confirmation: a new file, or removal.
   const [pending, setPending] = useState<Loaded | 'remove' | null>(null)
   const [fileError, setFileError] = useState('')
   const [conformers, setConformers] = useState<Conformer[]>(saved?.conformers ?? [])
+  const [requestedConformerCount, setRequestedConformerCount] = useState(5)
+  const [showConformerSetup, setShowConformerSetup] = useState(false)
   const [selectedId, setSelectedId] = useState(saved?.selectedId ?? '')
   const [tab, setTab] = useState<'3d' | 'analytics'>(saved?.tab ?? '3d')
   const [conformerError, setConformerError] = useState(saved?.conformerRunning ? lostRun('the conformer analysis') : saved?.conformerError ?? '')
@@ -83,7 +88,7 @@ export default function App() {
   const xtbSnapshot = JSON.stringify(xtb.snapshot)
   useEffect(() => {
     const ok = saveSession({
-      screen, input: input ? { name: input.file.name, text: input.text } : null,
+      screen: isUploadOpen && screen === 'landing' ? 'upload' : screen, input: input ? { name: input.file.name, text: input.text } : null,
       conformers, selectedId, tab, conformerError, conformerRunning: conformerStartedAt !== null,
       aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError,
       aggregationStarting: aggregationStartedAt !== null, jobStartedAt, showSetup,
@@ -91,7 +96,7 @@ export default function App() {
     })
     // Reports the outcome of writing to browser storage.
     setSaveIncomplete(!ok)
-  }, [screen, input, conformers, selectedId, tab, conformerError, conformerStartedAt, aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError, aggregationStartedAt, jobStartedAt, showSetup, xtbSnapshot])
+  }, [screen, isUploadOpen, input, conformers, selectedId, tab, conformerError, conformerStartedAt, aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError, aggregationStartedAt, jobStartedAt, showSetup, xtbSnapshot])
 
   // Polls on every page so the sidebar status stays current.
   useEffect(() => {
@@ -102,7 +107,12 @@ export default function App() {
       try {
         const updated = await getAggregationJob(jobId)
         if (!active) return
-        setAggregationJob(updated)
+        // Kept from moving backwards when older log lines scroll away.
+        setAggregationJob((current) => {
+          const previous = current?.job_id === updated.job_id ? current.progress : undefined
+          const percent = aggregationPercent(updated, aggregateSize, orientations)
+          return { ...updated, progress: percent === undefined ? previous : Math.max(percent, previous ?? 0) }
+        })
         const candidate = updated.nodes.find((node) => node.id !== 'input')
         // The input is selected until a candidate arrives.
         const fallback = candidate ?? updated.nodes[0]
@@ -121,7 +131,7 @@ export default function App() {
     }
     timer = window.setTimeout(() => { void poll() }, 500)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [jobId, jobStatus])
+  }, [jobId, jobStatus, aggregateSize, orientations])
 
   const hasWork = conformers.length > 0 || aggregationJob !== null || xtb.result !== null
     || conformerStartedAt !== null || aggregationStartedAt !== null || xtb.startedAt !== null
@@ -132,6 +142,8 @@ export default function App() {
     setPending(null)
     setFileError('')
     setConformers([])
+    setShowConformerSetup(false)
+    setShowConformerSetup(false)
     setSelectedId('')
     setConformerError('')
     setConformerStartedAt(null)
@@ -167,6 +179,7 @@ export default function App() {
     try {
       const form = new FormData()
       form.append('file', input.file)
+      form.append('num_conformers', String(requestedConformerCount))
       const response = await fetch(`${API_BASE_URL}/api/run-conformer-analysis`, { method: 'POST', body: form })
       let payload: unknown
       try {
@@ -193,6 +206,8 @@ export default function App() {
       if (isStale()) return
       setConformers(actual)
       setSelectedId(actual[0].id)
+      setShowConformerSetup(false)
+      setShowConformerSetup(false)
     } catch (reason) {
       if (!isStale()) setConformerError(reason instanceof TypeError ? 'Could not reach the conformer service. Check that the backend is running and try again.' : reason instanceof Error ? reason.message : 'Conformer analysis failed.')
     } finally {
@@ -232,27 +247,32 @@ export default function App() {
     />
   )
 
-  if (screen === 'landing') return <LandingPage onLaunch={() => setScreen(input ? 'overview' : 'upload')} />
+  const closeUpload = () => { setUploadOpen(false); setFileError('') }
 
-  if (screen === 'upload') return <>
-    <AppShell height="auto" variant="wash">
-    <UploadPage
+  // Opens over whichever page is showing.
+  const uploadDialog = (
+    <UploadDialog
+      isOpen={isUploadOpen}
       file={input?.file ?? null}
       molecule={molecule}
-      onHome={() => setScreen('landing')}
       error={fileError}
       onFileSelect={(file) => { void loadFile(file) }}
-      onContinue={() => setScreen('overview')}
+      onContinue={() => { closeUpload(); setScreen('overview') }}
       onRemove={removeFile}
+      onClose={closeUpload}
     />
-    </AppShell>
+  )
+
+  if (screen === 'landing') return <>
+    <LandingPage onLaunch={() => setUploadOpen(true)} />
+    {uploadDialog}
     {confirmDialog}
   </>
 
   const runs = [
     ...(conformerStartedAt !== null ? ['Conformers running'] : []),
     ...(aggregationStartedAt !== null ? ['Aggregation starting'] : []),
-    ...(isAggregationActive ? [`Aggregation ${aggregationJob?.status}, ${aggregationJob?.progress ?? 0}%`] : []),
+    ...(isAggregationActive ? [`Aggregation ${aggregationJob?.status}${aggregationJob?.progress === undefined ? '' : `, ${aggregationJob.progress}%`}`] : []),
     ...(xtb.startedAt !== null ? ['Optimization running'] : []),
   ]
 
@@ -261,9 +281,9 @@ export default function App() {
   const page = () => {
     if (screen === 'optimization') return <XtbOptimization xtb={xtb} />
     if (screen === 'conformers') {
-      return molecule && conformers.length > 0
-        ? <ConformerResultsPage molecule={molecule} conformers={conformers} selectedId={selectedId} onSelect={setSelectedId} tab={tab} onTabChange={setTab} />
-        : <ConformerRunPage file={input?.file ?? null} filename={molecule?.filename} startedAt={conformerStartedAt} error={conformerError} onRun={() => { void runConformerAnalysis() }} />
+      return molecule && conformers.length > 0 && !showConformerSetup
+        ? <ConformerResultsPage molecule={molecule} conformers={conformers} selectedId={selectedId} onSelect={setSelectedId} tab={tab} onTabChange={setTab} onNewAnalysis={() => { setConformerError(''); setShowConformerSetup(true) }} />
+        : <ConformerRunPage file={input?.file ?? null} filename={molecule?.filename} startedAt={conformerStartedAt} error={conformerError} conformerCount={requestedConformerCount} onConformerCountChange={setRequestedConformerCount} onRun={() => { void runConformerAnalysis() }} />
     }
     if (screen === 'aggregation') {
       if (!molecule) return <PageFrame><EmptyState title="No file for aggregation" description="Upload an XYZ file from the sidebar" headingLevel={1} /></PageFrame>
@@ -291,16 +311,15 @@ export default function App() {
           section={screen} onNavigate={setScreen}
           filename={molecule?.filename} atomCount={molecule?.atomCount}
           conformerCount={conformers.length} structureCount={aggregationJob?.nodes.filter((node) => node.id !== 'input').length ?? 0}
-          runs={runs} health={health}
-          onFileSelect={(file) => { void loadFile(file) }} onRemove={removeFile}
-          onUpload={() => setScreen('upload')} onHome={() => setScreen('landing')}
+          runs={runs} onRemove={removeFile}
+          onUpload={() => setUploadOpen(true)} onHome={() => setScreen('landing')}
         />
       }
     >
       {isSaveIncomplete && <Banner status="warning" container="section" title="Results are too large to keep through a refresh" description="Download anything you want to keep" />}
-      {fileError && <Banner status="error" container="section" title="File not loaded" description={fileError} />}
       {health === 'offline' && <Banner status="error" container="section" title="Backend offline" description={`No response from ${API_BASE_URL}. Calculations cannot run until it is reachable`} />}
       {page()}
+      {uploadDialog}
       {confirmDialog}
     </AppShell>
   )
