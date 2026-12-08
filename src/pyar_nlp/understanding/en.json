@@ -1,0 +1,29 @@
+{
+  "tasks": {
+    "xtb_opt": {
+      "keywords": ["optimize", "optimise", "opt", "relax", "geometry optimization", "minimize"],
+      "binary": "xtb",
+      "default_args": ["--opt"]
+    },
+    "xtb_sp": {
+      "keywords": ["single point", "single-point", "energy", "sp", "electronic energy"],
+      "binary": "xtb",
+      "default_args": []
+    },
+    "crest_conformer": {
+      "keywords": ["conformer", "conformers", "crest", "sampling", "conformer search"],
+      "binary": "crest",
+      "default_args": ["--gfn2"]
+    },
+    "pyar_aggregate": {
+      "keywords": ["aggregate", "aggregation", "cluster", "clusters", "pyar", "dimer", "trimer"],
+      "binary": "pyar",
+      "default_args": ["-N", "8"]
+    }
+  },
+  "solvents": ["water", "ethanol", "methanol", "dmso", "thf", "acetonitrile", "chloroform", "acetone"],
+  "known_molecules": {
+    "ethanol": "ethanol.xyz",
+    "tetrapeptide": "tetrapeptide.xyz"
+  }
+}

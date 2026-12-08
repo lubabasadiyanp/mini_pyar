@@ -1,0 +1,4 @@
+{
+  "allowed_binaries": ["xtb", "crest", "pyar", "obabel"],
+  "blocked_tokens": [";", "&&", "||", "|", "`", "$(", ">", "<", "../", "..\\"]
+}

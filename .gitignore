@@ -34,3 +34,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.pyar_nlp/
+chem_work/
+*.egg-info/
+dist/
+build/
