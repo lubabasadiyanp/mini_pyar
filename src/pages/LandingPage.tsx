@@ -1,35 +1,122 @@
-import { useState } from 'react'
+import '@fontsource/manrope/400.css'
+import '@fontsource/manrope/500.css'
+import '@fontsource/manrope/700.css'
+import '@fontsource/manrope/800.css'
+import '@fontsource/dm-mono/400.css'
+import '@fontsource/dm-mono/500.css'
+import { ArrowUpRightIcon, UploadIcon } from '../components/icons'
+import StructureDrawing from '../components/StructureDrawing'
 import '../App.css'
 import './LandingPageHero.css'
 
-type Conformer = { id:number; energy:string; rmsd:string; label:string; x:number; y:number }
-const conformers:Conformer[] = [
-  {id:1,energy:'0.00',rmsd:'0.00',label:'global minimum',x:13,y:78},
-  {id:2,energy:'0.84',rmsd:'1.26',label:'low energy',x:32,y:61},
-  {id:3,energy:'1.72',rmsd:'1.88',label:'low energy',x:52,y:45},
-  {id:4,energy:'2.46',rmsd:'2.11',label:'low energy',x:70,y:29},
-  {id:5,energy:'3.21',rmsd:'2.56',label:'exploratory',x:87,y:18},
-]
 const features = [
-  ['Conformer exploration','Generate and inspect candidate molecular conformations. Identify structures for further analysis.'],
-  ['Geometry optimization','Relax candidate structures with xTB and evaluate converged energies.'],
-  ['Molecular aggregation','Build and explore dimeric or multi-molecule aggregates step by step across sequential addition stages.'],
-  ['Energy & structure comparison','Compare absolute and relative energies alongside 3D structural differences to identify favorable candidates.'],
-]
-function Molecule({className=''}:{className?:string}) { return <div className={`molecule ${className}`}><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div> }
+  ['Conformer exploration', 'Generate and inspect candidate molecular conformations. Identify structures for further analysis.'],
+  ['Geometry optimization', 'Relax candidate structures with xTB and evaluate converged energies.'],
+  ['Molecular aggregation', 'Build and explore dimeric or multi-molecule aggregates step by step across sequential addition stages.'],
+  ['Energy & structure comparison', 'Compare absolute and relative energies alongside 3D structural differences to identify favorable candidates.'],
+] as const
+
+const workflowSteps = [
+  ['1', 'Input', 'Load .xyz Cartesian coordinates'],
+  ['2', 'Explore', 'Generate conformers or aggregates'],
+  ['3', 'Optimize & Rank', 'Evaluate xTB energies & RMSD'],
+  ['4', 'Inspect', 'Compare 3D geometries & relative stability'],
+] as const
+
 function LandingPage({ onLaunch }: { onLaunch: () => void }) {
-  const [selectedId,setSelectedId] = useState(1)
-  const selected = conformers.find((item) => item.id === selectedId) ?? conformers[0]
-  return <main className="landing-page" id="top">
-    <nav className="nav shell"><a className="wordmark" href="#top"><span>PY</span>AR<span className="wordmark-dot">·</span>MOLECULAR</a><div className="nav-links"><a href="#method">Method</a><a href="#workflow">Workflow</a><a href="#workbench">Workbench</a><a href="#roadmap">Roadmap</a></div><button className="nav-cta" type="button" onClick={onLaunch}>Launch App <span>↗</span></button></nav>
-    <section className="hero shell"><div className="hero-copy"><h1>See the shape of<br /><em>molecular possibility.</em></h1><p className="hero-intro">PyAR Molecular is an interactive workspace for computational molecular research. Explore molecular structures through a unified visual interface.</p><div className="hero-actions"><button className="button button-dark" type="button" onClick={onLaunch}><span>&#8593;</span>Upload XYZ file</button><a className="text-link" href="#method">Understand the method <span>&#8599;</span></a></div><p className="hero-meta-line">Conformer generation &middot; Geometry optimization &middot; Aggregation &middot; Energy analysis</p></div><div className="hero-visual"><div className="orbital orbital-one"></div><div className="orbital orbital-two"></div><div className="orbital orbital-three"></div><Molecule className="molecule-hero" /><span className="visual-label label-top">Molecular field / 001</span><span className="visual-label label-bottom">43 atoms / tetrapeptide.xyz</span><span className="crosshair crosshair-one">+</span><span className="crosshair crosshair-two">+</span></div></section>
-    <section className="manifesto shell method-viewport-section" id="method"><div className="manifesto-title"><p className="eyebrow">Method</p><h2>Complex results deserve<br /><em>a clearer surface.</em></h2></div><div className="manifesto-copy"><p>Molecular calculations generate ensembles of candidate geometries and energies. PyAR Molecular organizes conformer search, xTB optimization, and aggregation into one interactive workspace.</p></div>
-      <div className="method-feature-grid">{features.map(([title,copy]) => <article className="method-feature" key={title}><h3>{title}</h3><p>{copy}</p></article>)}</div>
-    </section>
-    <section className="workflow-band workflow-pipeline-section" id="workflow"><div className="shell workflow-pipeline"><div className="workflow-pipeline-intro"><p className="eyebrow">Workflow</p><h2>From input coordinates to ranked structures.</h2><p>Upload an .xyz geometry, run conformer search or sequential aggregation, optimize with xTB, and inspect energy rankings side by side.</p></div><div className="workflow-pipeline-grid">{[['1','Input','Load .xyz Cartesian coordinates'],['2','Explore','Generate conformers or aggregates'],['3','Optimize & Rank','Evaluate xTB energies & RMSD'],['4','Inspect','Compare 3D geometries & relative stability']].map(([num,title,copy]) => <article className="workflow-pipeline-card" key={num}><span>{num}</span><h3>{title}</h3><p>{copy}</p></article>)}</div><button className="button button-dark workflow-upload" type="button" onClick={onLaunch}>Upload XYZ file <span>&#8599;</span></button></div></section>
-    <section className="workbench-section shell" id="workbench"><div className="workbench-heading"><div><p className="eyebrow">Conformer analysis / live concept</p><h2>A workbench for<br /><em>molecular decisions.</em></h2></div><div className="status"><span></span> Prototype environment <b>v0.1</b></div></div><div className="workbench"><aside className="workbench-nav"><div className="panel-brand">PY<span>·</span>AR <small>MOLECULAR</small></div><div className="nav-section-label">Project</div><button className="side-item active"><span>◈</span> Conformer analysis</button><button className="side-item"><span>◇</span> Structure library</button><button className="side-item"><span>⌁</span> Calculation runs</button><div className="nav-section-label nav-lower">Workspace</div><div className="project-file"><span className="file-icon">·</span><div><strong>tetrapeptide.xyz</strong><small>43 atoms · uploaded</small></div><b>•••</b></div><div className="nav-footer"><span className="avatar">AM</span><span>Alex Morgan<br /><small>Research workspace</small></span><b>⌄</b></div></aside><section className="results-panel"><div className="panel-kicker"><span>CONFORMER SEARCH</span><span>12 RESULTS</span></div><div className="results-title"><h3>Energy landscape</h3><span>ωB97X-D / def2-SVP</span></div><div className="chart"><div className="y-labels"><span>4.0</span><span>3.0</span><span>2.0</span><span>1.0</span><span>0.0</span></div><div className="chart-field"><div className="grid-lines"></div><div className="chart-line"></div>{conformers.map((item) => <button key={item.id} className={`chart-point ${selectedId===item.id?'selected':''}`} style={{left:`${item.x}%`,bottom:`${item.y}%`}} onClick={() => setSelectedId(item.id)} aria-label={`Select conformer ${item.id}`}><span>{item.id}</span></button>)}</div><div className="x-labels"><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span></div></div><div className="results-table"><div className="table-head"><span>CONFORMER</span><span>REL. ENERGY</span><span>RMSD</span><span>STATUS</span></div>{conformers.slice(0,4).map((item) => <button className={`table-row ${selectedId===item.id?'row-selected':''}`} key={item.id} onClick={() => setSelectedId(item.id)}><span><b>#{item.id}</b><small>{item.label}</small></span><span>{item.energy} <small>kcal/mol</small></span><span>{item.rmsd} <small>Å</small></span><span className={item.id===1?'stable':''}>{item.id===1?'lowest':'available'}</span></button>)}</div></section><section className="viewer-panel"><div className="viewer-top"><span>CONFORMER <b>#{selected.id}</b></span><button aria-label="Open viewer options">•••</button></div><div className="viewer-stage"><div className="stage-grid"></div><Molecule className={`molecule-viewer conformer-${selected.id}`} /><span className="axis axis-x">x</span><span className="axis axis-y">y</span><span className="axis axis-z">z</span><div className="viewer-caption"><span>tetrapeptide.xyz</span><b>43 atoms</b></div></div><div className="viewer-readout"><div><span>Absolute energy</span><b>-421.0983 <small>Ha</small></b></div><div><span>Relative energy</span><b>{selected.energy} <small>kcal/mol</small></b></div><div><span>RMSD</span><b>{selected.rmsd} <small>Å</small></b></div></div></section></div></section>
-    <section className="future-section shell" id="roadmap"><div className="future-heading"><p className="eyebrow">Beyond the first workflow / 03</p><h2>The same clarity,<br /><em>more dimensions.</em></h2><p>Conformer analysis is the beginning. The PyAR Molecular language is built to follow the questions that come next.</p></div><div className="future-list">{[['02','Aggregation','Find patterns across calculated libraries'],['03','Reaction discovery','Trace the path from reactant to result'],['04','Bond scan','Make a coordinate a visual object'],['05','Trajectory exploration','See motion, not just endpoints']].map(([num,title,copy]) => <div key={num}><span>{num}</span><strong>{title}</strong><small>{copy}</small><b>↗</b></div>)}</div></section>
-    <footer className="footer shell"><div className="footer-mark">PY<span>·</span>AR<small>MOLECULAR</small></div><div><p>Make the invisible legible.</p><span>PyAR Molecular is an open design prototype for computational chemistry.</span></div><a className="button button-dark" href="#top">Back to top ↑</a></footer>
-  </main>
+  const uploadButton = (
+    <button className="button button-primary" type="button" aria-haspopup="dialog" onClick={onLaunch}>
+      <UploadIcon />
+      Upload XYZ file
+    </button>
+  )
+
+  return (
+    <main className="landing-page" id="top">
+      <nav className="nav shell" aria-label="Primary">
+        <a className="wordmark" href="#top">
+          <span>PY</span>AR<span className="wordmark-dot">·</span>MOLECULAR
+        </a>
+        <div className="nav-links">
+          <a href="#method">Method</a>
+          <a href="#workflow">Workflow</a>
+        </div>
+      </nav>
+
+      <section className="hero shell">
+        <div className="hero-copy">
+          <h1>
+            See the shape of
+            <br />
+            <em>molecular possibility.</em>
+          </h1>
+          <p className="hero-intro">
+            PyAR Molecular is an interactive workspace for computational molecular research. Explore molecular structures through a unified visual interface.
+          </p>
+          <div className="hero-actions">
+            {uploadButton}
+            <a className="text-link" href="#method">
+              Understand the method
+              <ArrowUpRightIcon />
+            </a>
+          </div>
+          <p className="hero-meta-line">
+            Conformer generation · Geometry optimization · Aggregation · Energy analysis
+          </p>
+        </div>
+        <div className="hero-visual">
+          <StructureDrawing />
+        </div>
+      </section>
+
+      <section className="method-section shell" id="method">
+      <div className="manifesto">
+        <div className="manifesto-title">
+          <p className="eyebrow">METHOD</p>
+          <h2>
+            Complex results deserve
+            <br />
+            <em>a clearer surface.</em>
+          </h2>
+        </div>
+        <div className="manifesto-copy">
+          <p>
+            Molecular calculations generate ensembles of candidate geometries and energies. PyAR Molecular organizes conformer search, xTB optimization, and aggregation into one interactive workspace.
+          </p>
+        </div>
+      </div>
+
+      <section className="feature-strip">
+        {features.map(([title, copy]) => (
+          <article className="feature" key={title}>
+            <h3>{title}</h3>
+            <p>{copy}</p>
+          </article>
+        ))}
+      </section>
+      </section>
+
+      <section className="workflow-band" id="workflow">
+        <div className="shell workflow">
+          <div className="workflow-intro">
+            <p className="eyebrow">WORKFLOW</p>
+            <h2>From input coordinates to ranked structures.</h2>
+            <p>Upload an .xyz geometry, run conformer search or sequential aggregation, optimize with xTB, and inspect energy rankings side by side.</p>
+            {uploadButton}
+          </div>
+          <div className="workflow-map">
+            {workflowSteps.map(([num, title, sub]) => (
+              <div className="workflow-node" key={num}>
+                <span>{num}</span>
+                <strong>{title}</strong>
+                <small>{sub}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
+  )
 }
+
 export default LandingPage

@@ -27,7 +27,7 @@ function parseAggregationJob(payload: unknown): AggregationJob {
     }
 
     const node: AggregationNode = { id: value.id }
-    for (const field of ['stage_label', 'formula', 'optimization_status', 'candidate', 'output_file', 'status', 'xyz', 'xyz_url'] as const) {
+    for (const field of ['stage_label', 'formula', 'candidate', 'output_file', 'status', 'xyz', 'xyz_url'] as const) {
       const fieldValue = value[field]
       if (fieldValue !== undefined && fieldValue !== null) {
         if (typeof fieldValue !== 'string') throw new Error(`Aggregation node "${node.id}" has an invalid ${field}.`)

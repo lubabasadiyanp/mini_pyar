@@ -1,101 +1,184 @@
 import { useEffect, useRef, useState } from 'react'
-import ConformerWorkspace from './components/ConformerWorkspace'
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { Banner } from '@astryxdesign/core/Banner'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import PageFrame from './components/PageFrame'
+import AppSidebar from './components/AppSidebar'
+import type { Section } from './components/AppSidebar'
+import XtbOptimization from './components/XtbOptimization'
+import { AggregationResults, AggregationSetup } from './pages/AggregationPage'
+import ConformerResultsPage from './pages/ConformerResultsPage'
+import ConformerRunPage from './pages/ConformerRunPage'
 import LandingPage from './pages/LandingPage'
-import UploadPage from './pages/UploadPage'
-import { parseXyz } from './data/tetrapeptideDemo'
+import OverviewPage from './pages/OverviewPage'
+import UploadDialog from './components/UploadDialog'
+import { aggregationPercent } from './utils/aggregationProgress'
+import { parseXyz } from './utils/parseXyz'
+import { useBackendHealth } from './data/useBackendHealth'
+import { useIsNarrow } from './data/useIsNarrow'
+import { loadSession, saveSession } from './data/session'
+import type { Session } from './data/session'
+import { useXtbOptimization } from './data/useXtbOptimization'
 import type { AggregationJob, Conformer, MoleculeInput } from './types/molecular'
 import { API_BASE_URL, getAggregationJob, runAggregation } from './api'
 
-type Screen = 'landing' | 'upload' | 'workspace' | 'aggregation-setup' | 'analysis' | 'aggregation'
+type Screen = 'landing' | Section
+type Loaded = { file: File; text: string; molecule: MoleculeInput }
+
+function toLoaded(file: File, text: string): Loaded {
+  const atoms = parseXyz(text)
+  return { file, text, molecule: { filename: file.name, atomCount: atoms.length, atoms, geometrySource: 'uploaded-xyz' } }
+}
+
+// A damaged saved session is ignored and the app starts fresh.
+function restore(): { session: Session; input: Loaded | null } | null {
+  const session = loadSession()
+  if (!session) return null
+  try {
+    return { session, input: session.input ? toLoaded(new File([session.input.text], session.input.name), session.input.text) : null }
+  } catch {
+    return null
+  }
+}
+
+const lostRun = (name: string) => `The page was reloaded while ${name} was running, so its result was lost. Run it again.`
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('landing')
-  const [molecule, setMolecule] = useState<MoleculeInput | null>(null)
-  const [conformers, setConformers] = useState<Conformer[]>([])
-  const [selectedId, setSelectedId] = useState('')
-  const [tab, setTab] = useState<'3d' | 'analytics'>('3d')
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
+  const [restored] = useState(restore)
+  const saved = restored?.session
+  // Sessions save an open upload dialog as 'upload'.
+  const [screen, setScreen] = useState<Screen>(!saved || saved.screen === 'upload' ? 'landing' : saved.screen)
+  const [isUploadOpen, setUploadOpen] = useState(saved?.screen === 'upload')
+  const [input, setInput] = useState<Loaded | null>(restored?.input ?? null)
+  // A file change waiting for confirmation: a new file, or removal.
+  const [pending, setPending] = useState<Loaded | 'remove' | null>(null)
+  const [fileError, setFileError] = useState('')
+  const [conformers, setConformers] = useState<Conformer[]>(saved?.conformers ?? [])
   const [requestedConformerCount, setRequestedConformerCount] = useState(5)
-  const [inputFile, setInputFile] = useState<File | null>(null)
-  const [aggregateSize, setAggregateSize] = useState('2')
-  const [orientations, setOrientations] = useState('4')
-  const [aggregationJob, setAggregationJob] = useState<AggregationJob | null>(null)
-  const [aggregationSelectedId, setAggregationSelectedId] = useState('')
-  const [aggregationError, setAggregationError] = useState('')
-  const [isAggregationLoading, setIsAggregationLoading] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [showConformerSetup, setShowConformerSetup] = useState(false)
+  const [selectedId, setSelectedId] = useState(saved?.selectedId ?? '')
+  const [tab, setTab] = useState<'3d' | 'analytics'>(saved?.tab ?? '3d')
+  const [conformerError, setConformerError] = useState(saved?.conformerRunning ? lostRun('the conformer analysis') : saved?.conformerError ?? '')
+  const [conformerStartedAt, setConformerStartedAt] = useState<number | null>(null)
+  const [aggregateSize, setAggregateSize] = useState(saved?.aggregateSize ?? 2)
+  const [orientations, setOrientations] = useState(saved?.orientations ?? 4)
+  const [aggregationJob, setAggregationJob] = useState<AggregationJob | null>(saved?.aggregationJob ?? null)
+  const [aggregationSelectedId, setAggregationSelectedId] = useState(saved?.aggregationSelectedId ?? '')
+  const [aggregationError, setAggregationError] = useState(saved?.aggregationStarting ? lostRun('aggregation startup') : saved?.aggregationError ?? '')
+  const [aggregationStartedAt, setAggregationStartedAt] = useState<number | null>(null)
+  const [jobStartedAt, setJobStartedAt] = useState(saved?.jobStartedAt ?? 0)
+  const [showSetup, setShowSetup] = useState(saved?.showSetup ?? false)
+  // Bumped whenever the input changes, so late responses for the old file are ignored.
+  const inputVersion = useRef(0)
+  const health = useBackendHealth()
+  const isNarrow = useIsNarrow()
+  const xtb = useXtbOptimization(input?.file ?? null, saved?.xtb)
+  const [isSaveIncomplete, setSaveIncomplete] = useState(false)
 
+  const molecule = input?.molecule ?? null
+  const isAggregationActive = aggregationJob?.status === 'queued' || aggregationJob?.status === 'running'
+  const jobId = aggregationJob?.job_id
+  const jobStatus = aggregationJob?.status
+
+  const xtbSnapshot = JSON.stringify(xtb.snapshot)
   useEffect(() => {
-    const jobId = aggregationJob?.job_id
-    if (screen !== 'aggregation' || !jobId || aggregationJob.status === 'completed' || aggregationJob.status === 'failed') return
+    const ok = saveSession({
+      screen: isUploadOpen && screen === 'landing' ? 'upload' : screen, input: input ? { name: input.file.name, text: input.text } : null,
+      conformers, selectedId, tab, conformerError, conformerRunning: conformerStartedAt !== null,
+      aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError,
+      aggregationStarting: aggregationStartedAt !== null, jobStartedAt, showSetup,
+      xtb: JSON.parse(xtbSnapshot) as Session['xtb'],
+    })
+    // Reports the outcome of writing to browser storage.
+    setSaveIncomplete(!ok)
+  }, [screen, isUploadOpen, input, conformers, selectedId, tab, conformerError, conformerStartedAt, aggregateSize, orientations, aggregationJob, aggregationSelectedId, aggregationError, aggregationStartedAt, jobStartedAt, showSetup, xtbSnapshot])
 
+  // Polls on every page so the sidebar status stays current.
+  useEffect(() => {
+    if (!jobId || jobStatus === 'completed' || jobStatus === 'failed') return
     let active = true
     let timer = 0
     const poll = async () => {
       try {
-        const updatedJob = await getAggregationJob(jobId)
+        const updated = await getAggregationJob(jobId)
         if (!active) return
-        setAggregationJob(updatedJob)
-        const preferredNode = updatedJob.nodes.find((node) => node.id !== 'input')
-          ?? (updatedJob.status === 'completed' || updatedJob.status === 'failed' ? updatedJob.nodes[0] : undefined)
+        // Kept from moving backwards when older log lines scroll away.
+        setAggregationJob((current) => {
+          const previous = current?.job_id === updated.job_id ? current.progress : undefined
+          const percent = aggregationPercent(updated, aggregateSize, orientations)
+          return { ...updated, progress: percent === undefined ? previous : Math.max(percent, previous ?? 0) }
+        })
+        const candidate = updated.nodes.find((node) => node.id !== 'input')
+        // The input is selected until a candidate arrives.
+        const fallback = candidate ?? updated.nodes[0]
         setAggregationSelectedId((current) => {
-          const currentExists = updatedJob.nodes.some((node) => node.id === current)
-          const candidateLoaded = updatedJob.nodes.some((node) => node.id !== 'input')
-          return currentExists && !(current === 'input' && candidateLoaded)
-            ? current
-            : preferredNode?.id ?? ''
+          const exists = updated.nodes.some((node) => node.id === current)
+          return exists && !(current === 'input' && candidate) ? current : fallback?.id ?? ''
         })
       } catch (reason) {
         if (active) {
           setAggregationJob((current) => current && current.job_id === jobId
-            ? {
-              ...current,
-              status: 'failed',
-              message: reason instanceof Error ? reason.message : 'Could not retrieve aggregation job status.',
-            }
+            ? { ...current, status: 'failed', message: reason instanceof Error ? reason.message : 'Could not retrieve aggregation job status.' }
             : current)
         }
       }
       if (active) timer = window.setTimeout(() => { void poll() }, 1200)
     }
-
     timer = window.setTimeout(() => { void poll() }, 500)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [screen, aggregationJob?.job_id, aggregationJob?.status])
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [jobId, jobStatus, aggregateSize, orientations])
+
+  const hasWork = conformers.length > 0 || aggregationJob !== null || xtb.result !== null
+    || conformerStartedAt !== null || aggregationStartedAt !== null || xtb.startedAt !== null
+
+  const applyInput = (next: Loaded | null) => {
+    inputVersion.current += 1
+    setInput(next)
+    setPending(null)
+    setFileError('')
+    setConformers([])
+    setShowConformerSetup(false)
+    setShowConformerSetup(false)
+    setSelectedId('')
+    setConformerError('')
+    setConformerStartedAt(null)
+    setAggregationJob(null)
+    setAggregationSelectedId('')
+    setAggregationError('')
+    setAggregationStartedAt(null)
+    setShowSetup(false)
+    xtb.reset()
+  }
 
   const loadFile = async (file?: File) => {
     if (!file) return
-    if (!file.name.toLowerCase().endsWith('.xyz')) { setError('Please choose a molecular file in XYZ format.'); return }
+    if (!file.name.toLowerCase().endsWith('.xyz')) { setFileError('Please choose a molecular file in XYZ format.'); return }
     try {
-      const atoms = parseXyz(await file.text())
-      setMolecule({ filename: file.name, atomCount: atoms.length, atoms, geometrySource: 'uploaded-xyz' })
-      setInputFile(file)
-      setConformers([])
-      setSelectedId('')
-      setAggregationJob(null)
-      setAggregationSelectedId('')
-      setAggregationError('')
-      setError('')
+      const next = toLoaded(file, await file.text())
+      setFileError('')
+      if (hasWork) setPending(next)
+      else applyInput(next)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not read this XYZ file.')
+      setFileError(reason instanceof Error ? reason.message : 'Could not read this XYZ file.')
     }
   }
 
-  const runConformerAnalysis = async (targetTab: '3d' | 'analytics' = '3d') => {
-    if (!inputFile || isLoading) return
-    setError('')
-    setIsLoading(true)
+  const removeFile = () => { if (hasWork) setPending('remove'); else applyInput(null) }
+
+  const runConformerAnalysis = async () => {
+    if (!input || conformerStartedAt !== null) return
+    const version = inputVersion.current
+    const isStale = () => version !== inputVersion.current
+    setConformerError('')
+    setConformerStartedAt(Date.now())
     try {
       const form = new FormData()
-      form.append('file', inputFile)
+      form.append('file', input.file)
       form.append('num_conformers', String(requestedConformerCount))
       const response = await fetch(`${API_BASE_URL}/api/run-conformer-analysis`, { method: 'POST', body: form })
       let payload: unknown
@@ -114,165 +197,130 @@ export default function App() {
             : ''
         throw new Error(reason || 'PyAR conformer analysis failed.')
       }
-      const conformerPayload = payload.conformers
-      if (!Array.isArray(conformerPayload)) throw new Error('PyAR returned an invalid conformer result.')
-      const actual: Conformer[] = conformerPayload.map((item: { id: string; rank: number; energy: number | null; backend_status: string; xyz: string }) => ({
+      if (!Array.isArray(payload.conformers)) throw new Error('PyAR returned an invalid conformer result.')
+      const actual: Conformer[] = payload.conformers.map((item: { id: string; rank: number; energy: number | null; backend_status: string; xyz: string }) => ({
         id: item.id, rank: item.rank, energy: item.energy ?? Number.NaN, label: `xTB ${item.backend_status}`, backendStatus: item.backend_status, xyz: item.xyz,
       }))
-      if (actual.some((item) => item.energy === null || !Number.isFinite(item.energy))) throw new Error('PyAR returned conformers without valid xTB energies.')
-      if (actual.length === 0) {
-        setError('PyAR completed, but no successful conformers were available to analyze.')
-        return
-      }
+      if (actual.some((item) => !Number.isFinite(item.energy))) throw new Error('PyAR returned conformers without valid xTB energies.')
+      if (actual.length === 0) throw new Error('PyAR completed, but no successful conformers were available to analyze.')
+      if (isStale()) return
       setConformers(actual)
-      setSelectedId(actual[0]?.id ?? '')
-      setTab(targetTab)
-      if (actual.length) setScreen('analysis')
+      setSelectedId(actual[0].id)
+      setShowConformerSetup(false)
+      setShowConformerSetup(false)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not read this XYZ file.')
+      if (!isStale()) setConformerError(reason instanceof TypeError ? 'Could not reach the conformer service. Check that the backend is running and try again.' : reason instanceof Error ? reason.message : 'Conformer analysis failed.')
     } finally {
-      setIsLoading(false)
+      if (!isStale()) setConformerStartedAt(null)
     }
-  }
-
-  const openConformerPage = (targetTab: '3d' | 'analytics') => {
-    setError('')
-    setTab(targetTab)
-    if (conformers.length > 0) {
-      setScreen('analysis')
-      return
-    }
-    void runConformerAnalysis(targetTab)
-  }
-
-  const openAggregationPage = () => {
-    setAggregationError('')
-    setScreen(aggregationJob ? 'aggregation' : 'aggregation-setup')
-  }
-
-  const removeFile = () => {
-    setMolecule(null)
-    setInputFile(null)
-    setConformers([])
-    setSelectedId('')
-    setAggregationJob(null)
-    setAggregationSelectedId('')
-    setAggregationError('')
-    setError('')
   }
 
   const submitAggregation = async () => {
-    const size = Number(aggregateSize)
-    const orientationCount = Number(orientations)
-    if (!inputFile || !Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(orientationCount) || orientationCount < 1 || isAggregationLoading) return
+    if (!input || aggregationStartedAt !== null) return
+    const version = inputVersion.current
+    const isStale = () => version !== inputVersion.current
+    const startedAt = Date.now()
     setAggregationError('')
-    setIsAggregationLoading(true)
+    setAggregationStartedAt(startedAt)
     try {
-      const result = await runAggregation(inputFile, size, orientationCount)
+      const result = await runAggregation(input.file, aggregateSize, orientations)
+      if (isStale()) return
+      setJobStartedAt(startedAt)
       setAggregationJob(result)
       setAggregationSelectedId(result.nodes.find((node) => node.id !== 'input')?.id ?? result.nodes[0]?.id ?? '')
-      setScreen('aggregation')
+      setShowSetup(false)
     } catch (reason) {
-      setAggregationError(reason instanceof Error ? reason.message : 'Aggregation could not be started.')
+      if (!isStale()) setAggregationError(reason instanceof Error ? reason.message : 'Aggregation could not be started.')
     } finally {
-      setIsAggregationLoading(false)
+      if (!isStale()) setAggregationStartedAt(null)
     }
   }
 
-  const aggregationParametersValid = Number.isSafeInteger(Number(aggregateSize))
-    && Number(aggregateSize) > 0
-    && Number.isSafeInteger(Number(orientations))
-    && Number(orientations) > 0
-
-  const aggregationParameters = (
-    <div className="aggregation-parameters">
-      <label>Aggregate size
-        <input type="number" min="1" step="1" value={aggregateSize} onChange={(event) => setAggregateSize(event.target.value)} />
-      </label>
-      <label>Orientations
-        <input type="number" min="1" step="1" value={orientations} onChange={(event) => setOrientations(event.target.value)} />
-      </label>
-    </div>
+  const confirmDialog = (
+    <AlertDialog
+      isOpen={pending !== null}
+      onOpenChange={(isOpen) => { if (!isOpen) setPending(null) }}
+      title={pending === 'remove' ? 'Remove file and clear results?' : 'Replace file and clear results?'}
+      description="Conformer, aggregation and optimization results for the current file will be cleared. Calculations already running on the backend are not cancelled, and their results will not be shown. Download anything you want to keep first."
+      actionLabel={pending === 'remove' ? 'Remove and clear' : 'Replace and clear'}
+      onAction={() => { if (pending) applyInput(pending === 'remove' ? null : pending) }}
+    />
   )
 
-  if (screen === 'landing') return <LandingPage onLaunch={() => setScreen('upload')} />
+  const closeUpload = () => { setUploadOpen(false); setFileError('') }
 
-  if (screen === 'upload') return <UploadPage
-    filename={molecule?.filename}
-    atomCount={molecule?.atomCount}
-    fileSize={inputFile?.size}
-    error={error}
-    onFileSelect={(file) => { void loadFile(file) }}
-    onContinue={() => setScreen('workspace')}
-    onRemove={removeFile}
-  />
+  // Opens over whichever page is showing.
+  const uploadDialog = (
+    <UploadDialog
+      isOpen={isUploadOpen}
+      file={input?.file ?? null}
+      molecule={molecule}
+      error={fileError}
+      onFileSelect={(file) => { void loadFile(file) }}
+      onContinue={() => { closeUpload(); setScreen('overview') }}
+      onRemove={removeFile}
+      onClose={closeUpload}
+    />
+  )
 
-  if (screen === 'aggregation' && aggregationJob && molecule) return <ConformerWorkspace
-    molecule={molecule} conformers={[]} isDemo={false} selectedId={aggregationSelectedId} onSelect={setAggregationSelectedId}
-    tab="3d" onTabChange={() => {}} onBack={() => setScreen('workspace')}
-    aggregationJob={aggregationJob} inputFilename={inputFile?.name ?? molecule?.filename ?? ''}
-  />
+  if (screen === 'landing') return <>
+    <LandingPage onLaunch={() => setUploadOpen(true)} />
+    {uploadDialog}
+    {confirmDialog}
+  </>
 
-  if (screen === 'analysis' && molecule && conformers.length > 0) return <ConformerWorkspace
-    molecule={molecule} conformers={conformers} isDemo={false} selectedId={selectedId} onSelect={setSelectedId}
-    tab={tab} onTabChange={setTab} onBack={() => setScreen('workspace')} />
+  const runs = [
+    ...(conformerStartedAt !== null ? ['Conformers running'] : []),
+    ...(aggregationStartedAt !== null ? ['Aggregation starting'] : []),
+    ...(isAggregationActive ? [`Aggregation ${aggregationJob?.status}${aggregationJob?.progress === undefined ? '' : `, ${aggregationJob.progress}%`}`] : []),
+    ...(xtb.startedAt !== null ? ['Optimization running'] : []),
+  ]
 
-  return <div className="app-shell">
-    <aside className="app-sidebar">
-      <button className="app-brand" onClick={() => setScreen('landing')} aria-label="Back to PyAR Molecular home"><span className="brand-wordmark"><span>PY</span>AR<span className="brand-dot">&middot;</span>MOLECULAR</span></button>
-      <div className="workspace-label"><span>APPLICATION</span><strong>Analysis workspace</strong></div>
-      <div className="sidebar-section"><div className="sidebar-section-title">INPUT</div>
-        <button className="upload-trigger" onClick={() => inputRef.current?.click()}><span className="upload-icon">＋</span><span>Upload molecular file<small>XYZ structure</small></span></button>
-        <input ref={inputRef} className="visually-hidden" type="file" accept=".xyz,chemical/x-xyz,text/plain" onChange={(event) => { void loadFile(event.target.files?.[0]); event.currentTarget.value = '' }} />
-        {molecule && <div className="input-file"><span className="file-mark">XYZ</span><span><strong>{molecule.filename}</strong><small>{molecule.atomCount} atoms · XYZ structure</small></span><span className="file-check">✓</span></div>}
-      </div>
-      <div className="sidebar-section workflow-nav"><div className="sidebar-section-title">WORKFLOW</div>
-        <button className={`workflow-link ${screen === 'aggregation' || screen === 'aggregation-setup' ? 'active' : ''}`} onClick={openAggregationPage}><span className="workflow-glyph">◇</span><span>Aggregation</span>{aggregationJob && <b>›</b>}</button>
-        <button className={`workflow-link ${screen === 'analysis' && tab === '3d' ? 'active' : ''}`} onClick={() => openConformerPage('3d')}><span className="workflow-glyph">⌁</span><span>Conformers</span>{conformers.length > 0 && <b>›</b>}</button>
-        <button className={`workflow-link ${screen === 'analysis' && tab === 'analytics' ? 'active' : ''}`} onClick={() => openConformerPage('analytics')}><span className="workflow-glyph">▥</span><span>Data Analytics</span>{conformers.length > 0 && <b>›</b>}</button>
-      </div>
-      <div className="sidebar-bottom"><span className="status-mark"></span> {isLoading ? 'PyAR + xTB running' : 'Local PyAR connection'}</div>
-    </aside>
+  const openConformers = (target: '3d' | 'analytics') => { setTab(target); setScreen('conformers') }
 
-    <main className="workspace-main">
-      <header className="workspace-topbar"><span>PyAR Molecular <span className="crumb-separator">/</span> {screen === 'aggregation-setup' ? 'Aggregation' : 'Analysis options'}</span><button onClick={() => setScreen('upload')}>← Back to upload</button></header>
-      {error && <div className="upload-error" role="alert">{error}</div>}
-      {molecule && screen === 'workspace' && <section className="molecule-home">
-        <div className="molecule-home-head">
-          <div><div className="workspace-kicker">MOLECULAR ANALYSIS</div><h1>{molecule.filename}</h1><p>{molecule.atomCount} atoms <span>·</span> XYZ structure loaded{inputFile ? ` · ${(inputFile.size / 1024).toFixed(1)} KB` : ''}</p></div>
-          <button className="replace-file" onClick={() => inputRef.current?.click()}>Replace file</button>
-        </div>
-        <div className="workflow-feature">
-          <div className="workflow-feature-head"><div><span className="workspace-kicker">AVAILABLE WORKFLOWS</span><h2>Choose an analysis</h2><p>Your uploaded structure will remain available as you switch between workflows.</p></div></div>
-          <button className="workflow-launch" onClick={openAggregationPage}>
-            <span className="workflow-launch-icon">◇</span><span><strong>Aggregation</strong><small>{aggregationJob ? 'Open the existing PyAR aggregation results' : 'Configure and run a PyAR aggregation job'}</small></span><b>Open workflow <span>→</span></b>
-          </button>
-          <label className="conformer-count-control">Number of conformers
-            <input type="number" min="1" max="50" step="1" value={requestedConformerCount} onChange={(event) => setRequestedConformerCount(Math.max(1, Math.min(50, Number(event.target.value) || 1)))} />
-          </label>
-          <button className="workflow-launch" onClick={() => openConformerPage('3d')}>
-            <span className="workflow-launch-icon">⌁</span><span><strong>Conformers</strong><small>{conformers.length ? `${conformers.length} PyAR conformers available` : 'Run PyAR and xTB conformer analysis'}</small></span><b>Open workflow <span>→</span></b>
-          </button>
-          <button className="workflow-launch" onClick={() => openConformerPage('analytics')}>
-            <span className="workflow-launch-icon">▥</span><span><strong>Data Analytics</strong><small>View energy charts and metrics from conformer results</small></span><b>Open analytics <span>→</span></b>
-          </button>
-        </div>
-      </section>}
-      {molecule && screen === 'aggregation-setup' && <section className="molecule-home">
-        <div className="molecule-home-head">
-          <div><div className="workspace-kicker">AGGREGATION INPUT</div><h1>{molecule.filename}</h1><p>{molecule.atomCount} atoms <span>·</span> XYZ structure loaded</p></div>
-          <button className="replace-file" onClick={() => setScreen('workspace')}>Back to options</button>
-        </div>
-        <div className="workflow-feature aggregation-input-feature">
-          <div className="workflow-feature-head"><div><span className="workspace-kicker">PYAR WORKFLOW</span><h2>Molecular Aggregation</h2><p>Choose the aggregate size and orientation count, then run PyAR on the uploaded structure.</p></div><span className="workflow-index">01</span></div>
-          {aggregationParameters}
-          {aggregationError && <div className="upload-error" role="alert">{aggregationError}</div>}
-          <button className="aggregation-submit" onClick={() => { void submitAggregation() }} disabled={!inputFile || !aggregationParametersValid || isAggregationLoading}>
-            {isAggregationLoading ? <><span className="aggregation-spinner" /> Starting aggregation…</> : <>Run Aggregation <span>→</span></>}
-          </button>
-        </div>
-      </section>}
-      <footer className="workspace-footer"><span>PyAR Molecular</span><span>Computational chemistry workspace</span></footer>
-    </main>
-  </div>
+  const page = () => {
+    if (screen === 'optimization') return <XtbOptimization xtb={xtb} />
+    if (screen === 'conformers') {
+      return molecule && conformers.length > 0 && !showConformerSetup
+        ? <ConformerResultsPage molecule={molecule} conformers={conformers} selectedId={selectedId} onSelect={setSelectedId} tab={tab} onTabChange={setTab} onNewAnalysis={() => { setConformerError(''); setShowConformerSetup(true) }} />
+        : <ConformerRunPage file={input?.file ?? null} filename={molecule?.filename} startedAt={conformerStartedAt} error={conformerError} conformerCount={requestedConformerCount} onConformerCountChange={setRequestedConformerCount} onRun={() => { void runConformerAnalysis() }} />
+    }
+    if (screen === 'aggregation') {
+      if (!molecule) return <PageFrame><EmptyState title="No file for aggregation" description="Upload an XYZ file from the sidebar" headingLevel={1} /></PageFrame>
+      return aggregationJob && !showSetup
+        ? <AggregationResults job={aggregationJob} inputFilename={molecule.filename} startedAt={jobStartedAt} selectedId={aggregationSelectedId} onSelect={setAggregationSelectedId} onNewJob={() => { setAggregationError(''); setShowSetup(true) }} />
+        : <AggregationSetup
+          file={input?.file ?? null} filename={molecule.filename} aggregateSize={aggregateSize} orientations={orientations}
+          onAggregateSize={setAggregateSize} onOrientations={setOrientations}
+          startedAt={aggregationStartedAt} error={aggregationError} onRun={() => { void submitAggregation() }}
+          onViewResults={aggregationJob ? () => setShowSetup(false) : undefined}
+        />
+    }
+    return <OverviewPage
+      molecule={molecule} file={input?.file ?? null} conformerCount={conformers.length} hasAggregation={aggregationJob !== null}
+      onConformers={() => openConformers('3d')} onAnalytics={() => openConformers('analytics')}
+      onAggregation={() => setScreen('aggregation')} onOptimization={() => setScreen('optimization')}
+    />
+  }
+
+  return (
+    <AppShell
+      height={isNarrow ? 'fill' : 'auto'}
+      sideNav={
+        <AppSidebar
+          section={screen} onNavigate={setScreen}
+          filename={molecule?.filename} atomCount={molecule?.atomCount}
+          conformerCount={conformers.length} structureCount={aggregationJob?.nodes.filter((node) => node.id !== 'input').length ?? 0}
+          runs={runs} onRemove={removeFile}
+          onUpload={() => setUploadOpen(true)} onHome={() => setScreen('landing')}
+        />
+      }
+    >
+      {isSaveIncomplete && <Banner status="warning" container="section" title="Results are too large to keep through a refresh" description="Download anything you want to keep" />}
+      {health === 'offline' && <Banner status="error" container="section" title="Backend offline" description={`No response from ${API_BASE_URL}. Calculations cannot run until it is reachable`} />}
+      {page()}
+      {uploadDialog}
+      {confirmDialog}
+    </AppShell>
+  )
 }

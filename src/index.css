@@ -1,2 +1,3 @@
-:root { font-family:'Manrope',sans-serif; color:#182329; background:#edf0ed; font-synthesis:none; text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; }
+:root { font-synthesis:none; text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; }
 * { box-sizing:border-box; } html { scroll-behavior:smooth; } body { margin:0; min-width:320px; } button,a { font:inherit; } a { color:inherit; text-decoration:none; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
