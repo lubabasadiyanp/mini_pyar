@@ -108,7 +108,7 @@ def get_aggregation_structure(job_id: str, node_id: str):
 
 
 @app.post("/api/run-conformer-analysis")
-def run_conformer_analysis(file: UploadFile = File(...)):
+def run_conformer_analysis(file: UploadFile = File(...), num_conformers: int = Form(5, ge=1, le=50)):
     filename = Path(file.filename or "").name
 
     if not filename.lower().endswith(".xyz"):
@@ -140,8 +140,8 @@ def run_conformer_analysis(file: UploadFile = File(...)):
             str(PYAR_EXECUTABLE),
             str(input_path),
             "--software", "xtb",
-            "--num-conformers", "5",
-            "--top-n", "3",
+            "--num-conformers", str(num_conformers),
+            "--top-n", str(num_conformers),
         ]
         command_env = os.environ.copy()
 

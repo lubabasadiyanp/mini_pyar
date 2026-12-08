@@ -20,6 +20,7 @@ export default function App() {
   const [tab, setTab] = useState<'3d' | 'analytics'>('3d')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [requestedConformerCount, setRequestedConformerCount] = useState(5)
   const [inputFile, setInputFile] = useState<File | null>(null)
   const [aggregateSize, setAggregateSize] = useState('2')
   const [orientations, setOrientations] = useState('4')
@@ -95,6 +96,7 @@ export default function App() {
     try {
       const form = new FormData()
       form.append('file', inputFile)
+      form.append('num_conformers', String(requestedConformerCount))
       const response = await fetch(`${API_BASE_URL}/api/run-conformer-analysis`, { method: 'POST', body: form })
       let payload: unknown
       try {
@@ -217,7 +219,7 @@ export default function App() {
 
   return <div className="app-shell">
     <aside className="app-sidebar">
-      <button className="app-brand" onClick={() => setScreen('landing')} aria-label="Back to PyAR Molecular home"><span className="brand-symbol">PY<span>·</span>AR</span><span className="brand-name">MOLECULAR</span></button>
+      <button className="app-brand" onClick={() => setScreen('landing')} aria-label="Back to PyAR Molecular home"><span className="brand-wordmark"><span>PY</span>AR<span className="brand-dot">&middot;</span>MOLECULAR</span></button>
       <div className="workspace-label"><span>APPLICATION</span><strong>Analysis workspace</strong></div>
       <div className="sidebar-section"><div className="sidebar-section-title">INPUT</div>
         <button className="upload-trigger" onClick={() => inputRef.current?.click()}><span className="upload-icon">＋</span><span>Upload molecular file<small>XYZ structure</small></span></button>
@@ -245,6 +247,9 @@ export default function App() {
           <button className="workflow-launch" onClick={openAggregationPage}>
             <span className="workflow-launch-icon">◇</span><span><strong>Aggregation</strong><small>{aggregationJob ? 'Open the existing PyAR aggregation results' : 'Configure and run a PyAR aggregation job'}</small></span><b>Open workflow <span>→</span></b>
           </button>
+          <label className="conformer-count-control">Number of conformers
+            <input type="number" min="1" max="50" step="1" value={requestedConformerCount} onChange={(event) => setRequestedConformerCount(Math.max(1, Math.min(50, Number(event.target.value) || 1)))} />
+          </label>
           <button className="workflow-launch" onClick={() => openConformerPage('3d')}>
             <span className="workflow-launch-icon">⌁</span><span><strong>Conformers</strong><small>{conformers.length ? `${conformers.length} PyAR conformers available` : 'Run PyAR and xTB conformer analysis'}</small></span><b>Open workflow <span>→</span></b>
           </button>

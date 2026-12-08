@@ -1,0 +1,40 @@
+/* Local Hero overrides only; keeps App.css, index.css, colors, and lower sections unchanged. */
+.landing-page .hero {
+  min-height: 0;
+  align-items: center;
+  padding: 40px 0 48px;
+}
+
+.landing-page .hero-intro {
+  max-width: 480px;
+}
+
+.landing-page .hero-meta-line {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.landing-page .hero-visual {
+  height: 460px;
+}
+
+@media (max-width: 900px) {
+  .landing-page .hero {
+    padding: 24px 0 36px;
+  }
+
+  .landing-page .hero-visual {
+    height: 360px;
+  }
+}
+
+@media (max-width: 560px) {
+  .landing-page .hero-visual {
+    height: 300px;
+  }
+}

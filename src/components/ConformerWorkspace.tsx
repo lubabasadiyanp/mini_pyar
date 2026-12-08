@@ -3,6 +3,8 @@ import { MoleculeViewer3D } from './MolecularViewer3D';
 import type { AggregationJob, AggregationNode, Conformer, MoleculeInput } from '../types/molecular';
 import { parseXyz } from '../data/tetrapeptideDemo';
 import { loadAggregationXyz } from '../api';
+import { combinedXyz, structuresToCsv } from '../data/aggregationExport';
+import { conformersToCsv, saveFile } from '../data/conformerExport';
 
 interface Props {
   molecule: MoleculeInput;
@@ -64,7 +66,6 @@ function AggregationWorkflowBranch({ item, selectedId, onSelect, path }: {
   return (
     <li className="aggregation-branch">
       <button type="button" className={`aggregation-candidate ${selectedId === item.node.id ? 'selected' : ''}`} onClick={() => onSelect(item.node.id)}>
-        <span className="aggregation-candidate-marker" />
         <span className="aggregation-candidate-label"><strong>{item.node.id}</strong><small>{item.node.stage_label || 'Stage not available'}</small></span>
         <span className="aggregation-candidate-meta">{energy && <small>{energy}</small>}{status && <small>{status}</small>}</span>
       </button>
@@ -146,6 +147,15 @@ export default function ConformerWorkspace({
         });
       }
     };
+    const exportableNodes = aggregationJob.nodes.filter((node) => node.id !== 'input');
+    const downloadAll = async () => {
+      if (!exportableNodes.length) return;
+      try {
+        saveFile('aggregation-structures.xyz', await combinedXyz(exportableNodes), 'chemical/x-xyz');
+      } catch (reason) {
+        setAggregationStructure({ id: selectedId, error: reason instanceof Error ? reason.message : 'Could not download all structures.' });
+      }
+    };
 
     return (
       <div className="analysis-page aggregation-analysis-page">
@@ -158,6 +168,11 @@ export default function ConformerWorkspace({
           <div className="aggregation-job-note">
             {aggregationJob.message || (aggregationJob.status === 'failed' ? 'Aggregation job failed.' : aggregationJob.status === 'running' ? 'Aggregation is still running.' : `${aggregationJob.nodes.length} structure${aggregationJob.nodes.length === 1 ? '' : 's'} returned by the service.`)}
             {typeof aggregationJob.progress === 'number' && <strong>{aggregationJob.progress}%</strong>}
+          </div>
+          <div className="workspace-export-actions">
+            <button type="button" onClick={() => saveFile('aggregation-results.csv', structuresToCsv(exportableNodes), 'text/csv')}>Export all as CSV</button>
+            <button type="button" onClick={() => { void downloadSelected() }} disabled={!selectedAggregationNode}>Download selected XYZ</button>
+            <button type="button" onClick={() => { void downloadAll() }} disabled={!exportableNodes.length}>Download all XYZ</button>
           </div>
         </header>
 
@@ -207,6 +222,12 @@ export default function ConformerWorkspace({
               {currentAggregationStructure?.error && <div className="aggregation-viewer-message" role="alert">{currentAggregationStructure.error}</div>}
               {!selectedAggregationNode && <div className="aggregation-viewer-message">Select a structure with XYZ coordinates to view it.</div>}
             </div>
+            {selectedAggregationNode && <dl className="aggregation-viewer-properties">
+              <div><dt>Stage</dt><dd>{displayProperty(selectedAggregationNode.stage_label)}</dd></div>
+              <div><dt>Formula</dt><dd>{displayProperty(selectedAggregationNode.formula)}</dd></div>
+              <div><dt>Atom count</dt><dd>{displayProperty(selectedAggregationNode.atom_count)}</dd></div>
+              <div><dt>Energy</dt><dd>{typeof selectedAggregationNode.energy_hartree === 'number' ? `${selectedAggregationNode.energy_hartree} Ha` : 'Not available'}</dd></div>
+            </dl>}
           </section>
         </div>
       </div>
@@ -228,9 +249,14 @@ export default function ConformerWorkspace({
           <button role="tab" aria-selected={tab === '3d'} className={tab === '3d' ? 'active' : ''} onClick={() => onTabChange('3d')}>3D View</button>
           <button role="tab" aria-selected={tab === 'analytics'} className={tab === 'analytics' ? 'active' : ''} onClick={() => onTabChange('analytics')}>Analytics</button>
         </div>
+        <div className="workspace-export-actions">
+          <button type="button" onClick={() => saveFile('conformer-results.csv', conformersToCsv(conformers, 'kcal/mol'), 'text/csv')}>Export all as CSV</button>
+          <button type="button" onClick={() => selected?.xyz && saveFile(`${selected.id}.xyz`, selected.xyz, 'chemical/x-xyz')} disabled={!selected?.xyz}>Download selected XYZ</button>
+          <button type="button" onClick={() => saveFile('conformers.xyz', conformers.filter((item) => item.xyz).map((item) => `${item.xyz!.trimEnd()}\n`).join(''), 'chemical/x-xyz')} disabled={!conformers.some((item) => item.xyz)}>Download all XYZ</button>
+        </div>
       </header>
 
-      {tab === '3d' ? (
+      <>
         <div className="analysis-grid">
           <section className="conformer-rail" aria-label="Conformer selection">
             <div className="panel-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -299,8 +325,7 @@ export default function ConformerWorkspace({
             <MoleculeViewer3D xyzData={selected?.xyz || ''} style="ballAndStick" />
           </section>
         </div>
-      ) : (
-        <div className="analytics-layout">
+        <div className="analytics-layout results-below-viewer">
           <section className="analysis-metrics">
             <div className="metric"><span>LOWEST ENERGY</span><strong>{min.toFixed(isDemo ? 2 : 6)} <small>{isDemo ? 'kcal/mol' : 'Eh · xTB'}</small></strong><p>{visibleConformers.find((item) => item.energy === min)?.id}</p></div>
             <div className="metric"><span>HIGHEST ENERGY</span><strong>{max.toFixed(isDemo ? 2 : 6)} <small>{isDemo ? 'kcal/mol' : 'Eh · xTB'}</small></strong><p>{visibleConformers.find((item) => item.energy === max)?.id}</p></div>
@@ -357,7 +382,7 @@ export default function ConformerWorkspace({
             </div>
           </section>
         </div>
-      )}
+      </>
     </div>
   );
 }
